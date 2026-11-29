@@ -1,10 +1,29 @@
-# MicroGen: common tasks. Requires uv (https://docs.astral.sh/uv/).
-# Recipes are single commands so they run the same under sh and cmd.exe.
+# MicroGen: common tasks. Requires uv (https://docs.astral.sh/uv/) and, for the
+# interface, Node 20+ with pnpm. Recipes are single commands so they run the same
+# under sh (Linux, macOS) and cmd.exe (Windows).
 
-.PHONY: help setup test lint typecheck check experiments report reproduce demo app app-check run
+# Find uv: the `uv` command, or `python -m uv` when uv was installed with pip and its
+# Scripts folder is not on this terminal's PATH. Override with `make UV="..." <target>`.
+ifeq ($(OS),Windows_NT)
+  PYTHON ?= python
+  UV_ON_PATH := $(shell where uv 2>NUL)
+  PNPM_ON_PATH := $(shell where pnpm 2>NUL)
+else
+  PYTHON ?= python3
+  UV_ON_PATH := $(shell command -v uv 2>/dev/null)
+  PNPM_ON_PATH := $(shell command -v pnpm 2>/dev/null)
+endif
+ifneq ($(strip $(UV_ON_PATH)),)
+  UV ?= uv
+else ifneq ($(findstring uv ,$(shell $(PYTHON) -m uv --version 2>&1)),)
+  UV ?= $(PYTHON) -m uv
+endif
+
+.PHONY: help doctor need-uv need-pnpm setup test lint typecheck check experiments report reproduce demo app app-check run
 
 help:
-	@echo "make setup        instala las dependencias con versiones fijas (uv.lock)"
+	@echo "make doctor       comprueba que uv y pnpm estén disponibles"
+	@echo "make setup        instala las dependencias con versiones fijas (uv.lock, pnpm-lock.yaml)"
 	@echo "make test         corre las pruebas"
 	@echo "make lint         revisa el estilo (ruff)"
 	@echo "make typecheck    revisa los tipos (mypy)"
@@ -16,38 +35,54 @@ help:
 	@echo "make app          instala y compila la interfaz (pnpm)"
 	@echo "make run          demo + app + servidor en http://127.0.0.1:8000"
 
-setup:
-	uv sync --frozen
+need-uv:
+ifeq ($(strip $(UV)),)
+	$(error No se encontró uv. Instálalo (https://docs.astral.sh/uv/getting-started/installation/) y abre una terminal nueva, o indica cómo llamarlo: make UV="ruta\uv.exe" setup)
+endif
+
+need-pnpm:
+ifeq ($(strip $(PNPM_ON_PATH)),)
+	$(error No se encontró pnpm. Instálalo con "npm install -g pnpm" y abre una terminal nueva)
+endif
+
+doctor: need-uv need-pnpm
+	@echo uv: $(UV)
+	$(UV) --version
+	pnpm --version
+
+setup: need-uv need-pnpm
+	$(UV) sync --frozen
 	cd app && pnpm install --frozen-lockfile
 
-test:
-	uv run --frozen pytest
+test: need-uv
+	$(UV) run --frozen pytest
 
-lint:
-	uv run --frozen ruff check src tests
-	uv run --frozen ruff format --check src tests
+lint: need-uv
+	$(UV) run --frozen ruff check src tests
+	$(UV) run --frozen ruff format --check src tests
 
-typecheck:
-	uv run --frozen mypy
+typecheck: need-uv
+	$(UV) run --frozen mypy
 
 check: lint typecheck test
 
-experiments:
-	uv run --frozen microgen experiment experiments/base.yaml experiments/muestreo.yaml experiments/red_4ms.yaml experiments/operadores.yaml experiments/poblacion.yaml experiments/validacion.yaml experiments/grande.yaml experiments/robustez.yaml experiments/convergencia.yaml
+experiments: need-uv
+	$(UV) run --frozen microgen experiment experiments/base.yaml experiments/muestreo.yaml experiments/red_4ms.yaml experiments/operadores.yaml experiments/poblacion.yaml experiments/validacion.yaml experiments/grande.yaml experiments/robustez.yaml experiments/convergencia.yaml
 
-report:
-	uv run --frozen microgen report
+report: need-uv
+	$(UV) run --frozen microgen report
 
 reproduce: experiments report
-demo:
-	uv run --frozen microgen run base_6x4 --seed 1 --quiet
-	uv run --frozen microgen run grande_12x8 --seed 1 --quiet
 
-app:
+demo: need-uv
+	$(UV) run --frozen microgen run base_6x4 --seed 1 --quiet
+	$(UV) run --frozen microgen run grande_12x8 --seed 1 --quiet
+
+app: need-pnpm
 	cd app && pnpm install --frozen-lockfile && pnpm build
 
-app-check:
+app-check: need-pnpm
 	cd app && pnpm check && pnpm vitest run
 
 run: demo app
-	uv run --frozen microgen serve
+	$(UV) run --frozen microgen serve

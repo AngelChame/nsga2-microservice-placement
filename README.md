@@ -24,6 +24,8 @@ make run        # corridas de demostración + interfaz + servidor en http://127.
 
 Sin `make`, cada objetivo del `Makefile` es un solo comando que se puede copiar.
 
+`make doctor` comprueba que `uv` y `pnpm` estén disponibles. Si `uv` se instaló con `pip` y su carpeta no está en el PATH de la terminal, el `Makefile` usa `python -m uv` automáticamente; también se puede indicar a mano: `make UV="python -m uv" setup`. En Windows, después de instalar una herramienta hay que abrir una terminal nueva para que tome el PATH actualizado.
+
 Comandos de la línea de comandos:
 
 ```bash
