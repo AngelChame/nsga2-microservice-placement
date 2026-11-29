@@ -166,6 +166,15 @@ def _cmd_experiment(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_report(args: argparse.Namespace) -> int:
+    from microgen.report import build_report  # matplotlib loads only when needed
+
+    config = NSGA2Config(pop_size=args.pop, generations=args.gens, seed=args.seed)
+    path = build_report(args.out_dir, args.scenario, config, args.experiments_dir)
+    print(f"reporte -> {path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="microgen", description=__doc__)
     parser.add_argument("--version", action="version", version=f"microgen {__version__}")
@@ -218,6 +227,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seeds", type=int, help="sobrescribe el número de semillas (pruebas rápidas)")
     p.add_argument("--out-dir", default="results/experiments")
     p.set_defaults(func=_cmd_experiment)
+
+    p = sub.add_parser("report", help="genera las gráficas y tablas del formulario")
+    p.add_argument("--scenario", default="base_6x4")
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--pop", type=int, default=100)
+    p.add_argument("--gens", type=int, default=300)
+    p.add_argument("--out-dir", default="docs/resultados")
+    p.add_argument("--experiments-dir", default="results/experiments")
+    p.set_defaults(func=_cmd_report)
     return parser
 
 
