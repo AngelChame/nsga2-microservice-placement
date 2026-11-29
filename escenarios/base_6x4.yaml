@@ -1,0 +1,40 @@
+# Escenario base registrado en el formulario: 6 servicios y 4 servidores (72 genes).
+# Todos los valores son de simulación, no mediciones reales.
+name: base_6x4
+description: >-
+  Escenario base del formulario: tienda en línea con 6 microservicios y 4 servidores
+  de precio y confiabilidad crecientes. El frontend llama a todos los demás servicios.
+
+services:   # k = tasa de servicio por CPU (req/s), v = razón de visitas
+  - { name: Frontend,       k: 120, v: 1.0 }
+  - { name: Login,          k: 100, v: 0.5 }
+  - { name: Catálogo,       k: 90,  v: 0.8 }
+  - { name: Carrito,        k: 80,  v: 0.4 }
+  - { name: Pagos,          k: 60,  v: 0.2 }
+  - { name: Notificaciones, k: 100, v: 0.2 }
+
+servers:    # price = costo por CPU, availability = probabilidad de estar arriba
+  - { name: S1, price: 1.0, availability: 0.95,  capacity: 8 }
+  - { name: S2, price: 1.1, availability: 0.97,  capacity: 8 }
+  - { name: S3, price: 1.4, availability: 0.99,  capacity: 8 }
+  - { name: S4, price: 1.8, availability: 0.999, capacity: 8 }
+
+params:
+  traffic: 80               # req/s externas
+  fixed_cost: 0.5           # costo fijo por réplica
+  network_latency_ms: 25    # llamada entre servidores distintos
+  max_utilization: 0.95     # utilización máxima por réplica
+  cpu_min: 0.5              # CPU mínima de una réplica
+  cpu_max: 4.0              # CPU máxima de una réplica
+
+provenance:
+  services.k:           { kind: supuesto, note: "Valores de simulación elegidos para que los servicios difieran en costo de atención." }
+  services.v:           { kind: supuesto, note: "Perfil de visitas típico de una tienda en línea; no medido." }
+  servers.price:        { kind: supuesto, note: "Precio relativo: los servidores más confiables cuestan más." }
+  servers.availability: { kind: supuesto, note: "95 % a 99.9 %, rango habitual de SLA; no corresponde a un proveedor real." }
+  servers.capacity:     { kind: supuesto, note: "8 CPU por servidor." }
+  traffic:              { kind: supuesto, note: "Carga de simulación." }
+  fixed_cost:           { kind: supuesto, note: "Costo de mantener una réplica, independiente de su CPU." }
+  network_latency_ms:   { kind: supuesto, note: "Servidores en zonas distintas. Con 4 ms la latencia casi no choca con la disponibilidad (D6)." }
+  max_utilization:      { kind: supuesto, note: "Margen para que la cola M/M/1 sea estable." }
+  cpu_range:            { kind: supuesto, note: "Rango declarado en el formulario (0.5 a 4 CPU)." }
