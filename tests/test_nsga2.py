@@ -9,6 +9,7 @@ from microgen.nsga2 import (
     crowding_distance,
     gaussian_mutation,
     non_dominated_sort,
+    polynomial_mutation,
     sbx_crossover,
 )
 
@@ -83,9 +84,21 @@ def test_variation_operators_keep_genes_in_bounds():
     m = gaussian_mutation(c1, rng, prob=0.5, sigma=0.5)
     for arr in (c1, c2, m):
         assert ((arr >= 0) & (arr <= 1)).all()
-    # SBX keeps the mean of each pair of genes (before clipping, which rarely acts here)
-    inside = (c1 > 0) & (c1 < 1) & (c2 > 0) & (c2 < 1)
-    np.testing.assert_allclose((c1 + c2)[inside], (a + b)[inside])
+    p = polynomial_mutation(c2, rng, prob=0.5, eta=20)
+    assert ((p >= 0) & (p <= 1)).all()
+    # genes not recombined are copied from a parent (possibly swapped)
+    same = np.isclose(c1, a) | np.isclose(c1, b)
+    assert 0.3 < same.mean() < 0.8
+
+
+def test_polynomial_mutation_is_local_and_unbiased():
+    rng = np.random.default_rng(1)
+    X = np.full((4000, 10), 0.5)
+    Y = polynomial_mutation(X, rng, prob=1.0, eta=20)
+    assert abs((Y - X).mean()) < 0.005  # symmetric around the parent
+    assert np.median(np.abs(Y - X)) < 0.05  # most changes are small (eta = 20)
+    edge = polynomial_mutation(np.zeros((2000, 5)), rng, prob=1.0, eta=20)
+    assert (edge >= 0).all() and edge.max() > 0  # moves away from the bound
 
 
 def test_operators_with_zero_probability_are_identity():
@@ -95,6 +108,7 @@ def test_operators_with_zero_probability_are_identity():
     np.testing.assert_array_equal(c1, a)
     np.testing.assert_array_equal(c2, b)
     np.testing.assert_array_equal(gaussian_mutation(a, rng, 0.0, 0.3), a)
+    np.testing.assert_array_equal(polynomial_mutation(a, rng, 0.0, 20), a)
 
 
 def test_invalid_config_is_rejected():
@@ -102,6 +116,9 @@ def test_invalid_config_is_rejected():
         NSGA2Config(pop_size=2)
     with pytest.raises(ValueError):
         NSGA2Config(mutation_prob=1.5)
+    with pytest.raises(ValueError):
+        NSGA2Config(mutation="bitflip")
+    assert NSGA2Config().gene_mutation_prob(72) == pytest.approx(1 / 72)
 
 
 # ----------------------------------------------------------------- algorithm

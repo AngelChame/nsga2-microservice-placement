@@ -19,13 +19,18 @@ from microgen.evaluator import BoolArray, Evaluator, FloatArray
 IntArray = NDArray[np.int64]
 
 
+MUTATIONS = ("polynomial", "gaussian")
+
+
 @dataclass(frozen=True)
 class NSGA2Config:
     pop_size: int = 100
     generations: int = 300
     crossover_prob: float = 0.9  # per pair of parents
     crossover_eta: float = 15.0  # SBX distribution index
-    mutation_prob: float = 0.05  # per gene
+    mutation: str = "polynomial"  # "polynomial" (Deb) or "gaussian"
+    mutation_prob: float | None = None  # per gene; None = 1 / number of genes
+    mutation_eta: float = 20.0  # distribution index of the polynomial mutation
     mutation_sigma: float = 0.1  # std. dev. of the Gaussian mutation, in gene units
     seed: int = 1
 
@@ -34,13 +39,19 @@ class NSGA2Config:
             raise ValueError("pop_size debe ser al menos 4")
         if self.generations < 0:
             raise ValueError("generations debe ser >= 0")
-        for name in ("crossover_prob", "mutation_prob"):
-            if not 0.0 <= getattr(self, name) <= 1.0:
-                raise ValueError(f"{name} debe estar en [0, 1]")
-        if self.crossover_eta < 0 or self.mutation_sigma < 0:
-            raise ValueError("crossover_eta y mutation_sigma deben ser >= 0")
+        if not 0.0 <= self.crossover_prob <= 1.0:
+            raise ValueError("crossover_prob debe estar en [0, 1]")
+        if self.mutation_prob is not None and not 0.0 <= self.mutation_prob <= 1.0:
+            raise ValueError("mutation_prob debe estar en [0, 1]")
+        if self.mutation not in MUTATIONS:
+            raise ValueError(f"mutation debe ser una de {MUTATIONS}")
+        if min(self.crossover_eta, self.mutation_eta, self.mutation_sigma) < 0:
+            raise ValueError("crossover_eta, mutation_eta y mutation_sigma deben ser >= 0")
 
-    def to_dict(self) -> dict[str, float | int]:
+    def gene_mutation_prob(self, n_genes: int) -> float:
+        return self.mutation_prob if self.mutation_prob is not None else 1.0 / n_genes
+
+    def to_dict(self) -> dict[str, float | int | str | None]:
         return asdict(self)
 
 
@@ -119,32 +130,61 @@ def crowding_distance(F: FloatArray, rank: IntArray) -> FloatArray:
 
 
 # --------------------------------------------------------------------- variation
+def _sbx_betaq(beta: FloatArray, u: FloatArray, eta: float) -> FloatArray:
+    alpha = 2.0 - beta ** (-(eta + 1.0))
+    return np.where(
+        u <= 1.0 / alpha,
+        (u * alpha) ** (1.0 / (eta + 1.0)),
+        (1.0 / (2.0 - u * alpha)) ** (1.0 / (eta + 1.0)),
+    )
+
+
 def sbx_crossover(
     a: FloatArray, b: FloatArray, rng: np.random.Generator, eta: float, prob: float
 ) -> tuple[FloatArray, FloatArray]:
-    """Simulated binary crossover for genes in [0, 1] (rows are pairs of parents).
+    """Simulated binary crossover with bounds [0, 1] (Deb and Agrawal; bounded form of the
+    NSGA-II reference code). Rows are pairs of parents.
 
-    Each gene of a pair that is crossed is recombined with probability 0.5; children
-    are clipped to [0, 1].
+    A pair is crossed with probability ``prob``; inside a crossed pair each gene is
+    recombined with probability 0.5, and the two children swap that gene with probability
+    0.5. The spread factor accounts for the bounds, so children never need clipping.
     """
     n_pairs, n = a.shape
-    u = rng.random((n_pairs, n))
-    beta = np.where(
-        u <= 0.5,
-        (2.0 * u) ** (1.0 / (eta + 1.0)),
-        (1.0 / (2.0 * (1.0 - u))) ** (1.0 / (eta + 1.0)),
-    )
-    gene_mask = (rng.random((n_pairs, n)) < 0.5) & (np.abs(a - b) > 1e-14)
     pair_mask: BoolArray = np.asarray(rng.random(n_pairs) < prob)
+    gene_mask = (rng.random((n_pairs, n)) < 0.5) & (np.abs(a - b) > 1e-14)
     mask = gene_mask & pair_mask[:, None]
-    c1 = np.where(mask, 0.5 * ((1 + beta) * a + (1 - beta) * b), a)
-    c2 = np.where(mask, 0.5 * ((1 - beta) * a + (1 + beta) * b), b)
-    return np.clip(c1, 0.0, 1.0), np.clip(c2, 0.0, 1.0)
+    u = rng.random((n_pairs, n))
+    swap = rng.random((n_pairs, n)) < 0.5
+
+    y1, y2 = np.minimum(a, b), np.maximum(a, b)
+    delta = np.where(mask, y2 - y1, 1.0)  # avoid division by zero where not recombined
+    beta_low = 1.0 + 2.0 * y1 / delta
+    beta_high = 1.0 + 2.0 * (1.0 - y2) / delta
+    c1 = 0.5 * ((y1 + y2) - _sbx_betaq(beta_low, u, eta) * (y2 - y1))
+    c2 = 0.5 * ((y1 + y2) + _sbx_betaq(beta_high, u, eta) * (y2 - y1))
+    c1, c2 = np.clip(c1, 0.0, 1.0), np.clip(c2, 0.0, 1.0)  # guards rounding only
+    first = np.where(swap, c2, c1)
+    second = np.where(swap, c1, c2)
+    return np.where(mask, first, a), np.where(mask, second, b)
+
+
+def polynomial_mutation(
+    X: FloatArray, rng: np.random.Generator, prob: float, eta: float
+) -> FloatArray:
+    """Polynomial mutation with bounds [0, 1] (Deb and Goyal), as in the NSGA-II code."""
+    mask = rng.random(X.shape) < prob
+    u = rng.random(X.shape)
+    power = 1.0 / (eta + 1.0)
+    low = 2.0 * u + (1.0 - 2.0 * u) * (1.0 - X) ** (eta + 1.0)  # uses distance to 0
+    high = 2.0 * (1.0 - u) + 2.0 * (u - 0.5) * X ** (eta + 1.0)  # uses distance to 1
+    deltaq = np.where(u < 0.5, low**power - 1.0, 1.0 - high**power)
+    return np.clip(np.where(mask, X + deltaq, X), 0.0, 1.0)
 
 
 def gaussian_mutation(
     X: FloatArray, rng: np.random.Generator, prob: float, sigma: float
 ) -> FloatArray:
+    """Gaussian mutation clipped to [0, 1] (the operator of the JS prototype)."""
     mask = rng.random(X.shape) < prob
     noise = rng.standard_normal(X.shape) * sigma
     return np.clip(np.where(mask, X + noise, X), 0.0, 1.0)
@@ -178,7 +218,10 @@ class NSGA2:
         children = np.empty((2 * n_pairs, a.shape[1]))
         children[0::2], children[1::2] = c1, c2
         children = children[: cfg.pop_size]
-        return gaussian_mutation(children, rng, cfg.mutation_prob, cfg.mutation_sigma)
+        pm = cfg.gene_mutation_prob(children.shape[1])
+        if cfg.mutation == "gaussian":
+            return gaussian_mutation(children, rng, pm, cfg.mutation_sigma)
+        return polynomial_mutation(children, rng, pm, cfg.mutation_eta)
 
     @staticmethod
     def _survivors(rank: IntArray, cd: FloatArray, n: int) -> IntArray:
