@@ -1,0 +1,34 @@
+# Arquitectura
+
+MicroGen tiene una sola fuente de verdad para el modelo y el algoritmo: el paquete de Python `microgen`. La interfaz (cuando exista) solo dibuja lo que el servidor le envía y no recalcula nada.
+
+## Módulos
+
+| Módulo | Responsabilidad | Estado |
+|---|---|---|
+| `scenario.py` | Carga y valida escenarios YAML; exige la procedencia de cada valor. | Hecho |
+| `cli.py` | Comando `microgen`. | Hecho (escenarios) |
+| `evaluator.py` | Costo, latencia, indisponibilidad y violación de restricciones. | Pendiente |
+| `nsga2.py` | NSGA-II propio con regla de Deb; registra cada generación. | Pendiente |
+| `baselines.py` | Búsqueda aleatoria y regla simple. | Pendiente |
+| `metrics.py` | Hipervolumen 2D y 3D, knee point, dominancia entre frentes. | Pendiente |
+| `bruteforce.py` | Frente exacto del escenario reducido. | Pendiente |
+| `stats.py` | 30 semillas, media ± desviación, Wilcoxon. | Pendiente |
+| `report.py` | Gráficas y tablas del formulario. | Pendiente |
+| `server.py` | FastAPI + WebSocket, modo en vivo y repetición. | Pendiente |
+
+## Escenarios
+
+Cada archivo de `escenarios/` declara:
+
+- `services`: nombre, `k` (tasa de servicio por CPU, req/s) y `v` (razón de visitas).
+- `servers`: nombre, `price` (costo por CPU), `availability` y `capacity` (CPU).
+- `params`: `traffic`, `fixed_cost`, `network_latency_ms`, `max_utilization`, `cpu_min`, `cpu_max`.
+- `provenance`: para cada grupo de valores, `kind: supuesto` o `kind: dato`, con una nota.
+
+El primer servicio es el punto de entrada (frontend) y llama a todos los demás (grafo en estrella).
+
+## Reproducibilidad
+
+- Dependencias fijas en `uv.lock`; `make setup` instala exactamente esas versiones.
+- GitHub Actions corre lint, tipos y pruebas en Linux y Windows en cada push.
