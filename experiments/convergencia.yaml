@@ -1,0 +1,7 @@
+name: convergencia
+description: Corridas largas (1000 generaciones) para ver dónde se estabiliza el hipervolumen y si el NSGA-II alcanza la zona de alta disponibilidad de la regla simple.
+kind: compare
+scenarios: [base_6x4]
+seeds: 10
+configs:
+  - { label: "población 100, 1000 generaciones", pop_size: 100, generations: 1000 }

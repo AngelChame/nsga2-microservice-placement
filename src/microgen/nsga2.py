@@ -19,7 +19,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from microgen.evaluator import BoolArray, Evaluator, FloatArray
-from microgen.metrics import transform
+from microgen.metrics import nondominated_mask, transform
+from microgen.sampling import SAMPLERS, sample
 
 IntArray = NDArray[np.int64]
 
@@ -37,6 +38,7 @@ class NSGA2Config:
     mutation_prob: float | None = None  # per gene; None = 1 / number of genes
     mutation_eta: float = 20.0  # distribution index of the polynomial mutation
     mutation_sigma: float = 0.1  # std. dev. of the Gaussian mutation, in gene units
+    sampling: str = "varied"  # initial population: "varied" or "uniform" (D38)
     seed: int = 1
 
     def __post_init__(self) -> None:
@@ -48,6 +50,8 @@ class NSGA2Config:
             raise ValueError("crossover_prob debe estar en [0, 1]")
         if self.mutation_prob is not None and not 0.0 <= self.mutation_prob <= 1.0:
             raise ValueError("mutation_prob debe estar en [0, 1]")
+        if self.sampling not in SAMPLERS:
+            raise ValueError(f"sampling debe ser uno de {SAMPLERS}")
         if self.mutation not in MUTATIONS:
             raise ValueError(f"mutation debe ser una de {MUTATIONS}")
         if min(self.crossover_eta, self.mutation_eta, self.mutation_sigma) < 0:
@@ -71,6 +75,8 @@ class Generation:
     violation: FloatArray  # (N,)
     rank: IntArray  # (N,) non-domination rank, 0 = first front
     crowding: FloatArray  # (N,)
+    archive_X: FloatArray  # every feasible non-dominated plan found so far (D39)
+    archive_F: FloatArray
 
     @property
     def feasible(self) -> BoolArray:
@@ -234,19 +240,36 @@ class NSGA2:
         order = np.lexsort((-cd, rank))  # primary key: rank; secondary: -crowding
         return np.asarray(np.sort(order[:n], kind="stable"), dtype=np.int64)
 
+    @staticmethod
+    def _update_archive(
+        aX: FloatArray, aF: FloatArray, X: FloatArray, F: FloatArray, viol: FloatArray
+    ) -> tuple[FloatArray, FloatArray]:
+        """Add the feasible plans of a batch and keep the non-dominated, distinct ones."""
+        feas = viol <= 0.0
+        if not feas.any():
+            return aX, aF
+        X2, F2 = np.vstack([aX, X[feas]]), np.vstack([aF, F[feas]])
+        keep = nondominated_mask(F2)
+        X2, F2 = X2[keep], F2[keep]
+        _, first = np.unique(F2, axis=0, return_index=True)
+        first.sort()
+        return X2[first], F2[first]
+
     def iterate(self) -> Iterator[Generation]:
         cfg = self.config
         rng = np.random.default_rng(cfg.seed)
-        X = rng.random((cfg.pop_size, self.evaluator.n_genes))
+        X = sample(cfg.sampling, rng, cfg.pop_size, self.evaluator.S, self.evaluator.M)
         F, viol = self._evaluate(X)
         rank = non_dominated_sort(F, viol)
         cd = crowding_distance(transform(F), rank)
-        gen = Generation(0, cfg.pop_size, X, F, viol, rank, cd)
+        aX, aF = self._update_archive(np.empty((0, X.shape[1])), np.empty((0, 3)), X, F, viol)
+        gen = Generation(0, cfg.pop_size, X, F, viol, rank, cd, aX, aF)
         yield gen
 
         for g in range(1, cfg.generations + 1):
             Q = self._offspring(rng, gen)
             FQ, vQ = self._evaluate(Q)
+            aX, aF = self._update_archive(aX, aF, Q, FQ, vQ)
             RX = np.vstack([gen.X, Q])
             RF = np.vstack([gen.F, FQ])
             rv = np.concatenate([gen.violation, vQ])
@@ -258,7 +281,7 @@ class NSGA2:
             # the population as it is now (they drive the next tournament and the UI).
             rank = non_dominated_sort(F, viol)
             cd = crowding_distance(transform(F), rank)
-            gen = Generation(g, gen.evaluations + len(Q), X, F, viol, rank, cd)
+            gen = Generation(g, gen.evaluations + len(Q), X, F, viol, rank, cd, aX, aF)
             yield gen
 
     def run(self) -> list[Generation]:

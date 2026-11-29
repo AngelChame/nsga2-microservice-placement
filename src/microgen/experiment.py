@@ -100,12 +100,14 @@ def run_compare_seed(ev: Evaluator, config: NSGA2Config) -> dict[str, Any]:
     for gen in NSGA2(ev, config).iterate():
         last = gen
         if gen.index % CURVE_EVERY == 0 or gen.index == config.generations:
-            curve.append(ref.hv3d(gen.F[gen.front_mask]))
+            curve.append(ref.hv3d(gen.archive_F))
     assert last is not None
     seconds = time.perf_counter() - t0
-    ga_F = np.unique(last.F[last.front_mask], axis=0)
+    ga_F = last.archive_F
     t0 = time.perf_counter()
-    rnd, _ = random_search(ev, last.evaluations, RANDOM_SEED_OFFSET + config.seed)
+    rnd, _ = random_search(
+        ev, last.evaluations, RANDOM_SEED_OFFSET + config.seed, sampling=config.sampling
+    )
     rnd_seconds = time.perf_counter() - t0
     return {
         "seed": config.seed,

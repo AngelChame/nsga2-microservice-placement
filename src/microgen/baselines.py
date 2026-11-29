@@ -8,6 +8,7 @@ import numpy as np
 
 from microgen.evaluator import Evaluator, FloatArray, Plan
 from microgen.metrics import nondominated_mask
+from microgen.sampling import sample
 
 
 @dataclass(frozen=True)
@@ -21,9 +22,16 @@ class Archive:
 
 
 def random_search(
-    ev: Evaluator, evaluations: int, seed: int, *, batch: int = 2000, checkpoints: int = 0
+    ev: Evaluator,
+    evaluations: int,
+    seed: int,
+    *,
+    batch: int = 2000,
+    checkpoints: int = 0,
+    sampling: str = "varied",
 ) -> tuple[Archive, list[Archive]]:
-    """Uniform random genomes with the same budget as the GA.
+    """Random genomes, drawn with the same sampler as the GA's first population (D38),
+    with the same budget as the GA.
 
     Returns the final archive and, if ``checkpoints`` > 0, the archive every
     ``checkpoints`` evaluations (to draw how the random front grows).
@@ -41,7 +49,7 @@ def random_search(
         n = min(batch, evaluations - done)
         if next_snap is not None:
             n = min(n, next_snap - done)
-        X = rng.random((n, ev.n_genes))
+        X = sample(sampling, rng, n, ev.S, ev.M)
         res = ev.evaluate_genes(X)
         feas = res.feasible
         n_feas += int(feas.sum())

@@ -74,10 +74,10 @@ def compare_once(scenario: Scenario, config: NSGA2Config, random_seed: int) -> C
     last = NSGA2(ev, config).run()[-1]
     ga_seconds = time.perf_counter() - t0
     t0 = time.perf_counter()
-    rnd, _ = random_search(ev, last.evaluations, random_seed)
+    rnd, _ = random_search(ev, last.evaluations, random_seed, sampling=config.sampling)
     random_seconds = time.perf_counter() - t0
     rule_ev = ev.evaluate(simple_rule_plan(ev))
-    front = np.unique(last.F[last.front_mask], axis=0)
+    front = last.archive_F
     return Comparison(
         scenario=scenario.name,
         config=config,

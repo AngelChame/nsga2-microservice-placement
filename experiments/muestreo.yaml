@@ -1,0 +1,8 @@
+name: muestreo
+description: Población inicial uniforme contra la de densidad y escala variadas (D38). Cada configuración compara contra una búsqueda aleatoria que usa el mismo muestreo.
+kind: compare
+scenarios: [base_6x4]
+seeds: 30
+configs:
+  - { label: "muestreo variado", pop_size: 100, generations: 300, sampling: varied }
+  - { label: "muestreo uniforme", pop_size: 100, generations: 300, sampling: uniform }

@@ -15,6 +15,7 @@ from microgen.experiment import ExperimentSpec, run_experiment, save_results
 from microgen.generator import generate, write_scenario
 from microgen.nsga2 import MUTATIONS, NSGA2, NSGA2Config
 from microgen.runlog import RunRecorder, generation_stats, save_run
+from microgen.sampling import SAMPLERS
 from microgen.scenario import available_scenarios, load_scenario
 
 
@@ -56,6 +57,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         mutation_prob=args.pm,
         mutation_eta=args.eta_m,
         mutation_sigma=args.sigma,
+        sampling=args.sampling,
         seed=args.seed,
     )
     recorder = RunRecorder(sc, config.to_dict())
@@ -190,6 +192,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--eta-m", type=float, default=d.mutation_eta, help="índice de la polinomial")
     p.add_argument("--sigma", type=float, default=d.mutation_sigma, help="desv. de la gaussiana")
+    p.add_argument("--sampling", choices=SAMPLERS, default=d.sampling, help="población inicial")
     p.add_argument("--out", help="archivo de salida (por defecto results/runs/...)")
     p.add_argument("--quiet", action="store_true", help="no imprime el progreso")
     p.set_defaults(func=_cmd_run)
