@@ -4,6 +4,7 @@ export const nines = (u: number): number => Math.max(0, Math.min(12, -Math.log10
 
 /** Availability as a percentage with as many decimals as its nines need. */
 export function fmtAvailability(u: number): string {
+  if (nines(u) >= 9) return '≥ 99.9999999 %'
   const d = Math.max(1, Math.min(6, Math.ceil(nines(u)) - 2))
   return `${((1 - u) * 100).toFixed(d)} %`
 }

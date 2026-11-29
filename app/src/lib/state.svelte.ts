@@ -7,9 +7,9 @@ export type Tab = 'conv' | 'cmp' | 'dep' | 'scn'
 
 export const PICKS: [SelKey, string][] = [
   ['balanced', 'Equilibrado'],
-  ['cheapest', 'MÃ¡s barato'],
-  ['fastest', 'MÃ¡s rÃ¡pido'],
-  ['most_available', 'MÃ¡s disponible'],
+  ['cheapest', 'Más barato'],
+  ['fastest', 'Más rápido'],
+  ['most_available', 'Más disponible'],
   ['rule', 'Regla simple'],
 ]
 
@@ -120,7 +120,7 @@ export class AppState {
     }
     const i = this.selectedIndex
     if (i === null) {
-      this.detailNote = 'AÃºn no hay planes vÃ¡lidos en esta generaciÃ³n.'
+      this.detailNote = 'Aún no hay planes válidos en esta generación.'
       return
     }
     const key = `${this.g}:${i}`
@@ -129,7 +129,7 @@ export class AppState {
       if (!d) {
         if (this.live) {
           if (this.g !== this.lastGen) {
-            this.detailNote = 'En vivo solo se puede abrir un plan de la generaciÃ³n actual.'
+            this.detailNote = 'En vivo solo se puede abrir un plan de la generación actual.'
             return
           }
           d = await this.client!.plan(i)
