@@ -1,0 +1,33 @@
+# Private working notes: never committed
+Context/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+app/dist/
+app/.svelte-kit/
+
+# Generated outputs (regenerated with `make reproduce`)
+results/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Environment files
+.env
+.env.*
