@@ -1,4 +1,4 @@
-﻿name: robustez
+name: robustez
 description: Cinco instancias 12×8 generadas con otras semillas, para comprobar que el resultado no depende de una sola instancia.
 kind: compare
 scenarios:

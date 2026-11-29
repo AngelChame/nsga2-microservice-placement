@@ -1,4 +1,4 @@
-﻿name: base
+name: base
 description: NSGA-II contra búsqueda aleatoria con las mismas evaluaciones, escenario base 6×4.
 kind: compare
 scenarios: [base_6x4]

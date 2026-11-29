@@ -1,4 +1,4 @@
-﻿name: red_4ms
+name: red_4ms
 description: Sensibilidad a la latencia de red. Con 4 ms (servidores cercanos) la latencia casi no choca con la disponibilidad.
 kind: compare
 scenarios: [base_6x4]

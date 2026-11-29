@@ -104,5 +104,5 @@ def write_scenario(data: dict[str, Any], path: str | Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     header = "# Generado automáticamente: no editar a mano. Regenerar con `microgen generate`.\n"
     text = yaml.safe_dump(data, allow_unicode=True, sort_keys=False, width=100)
-    path.write_text(header + text, encoding="utf-8")
+    path.write_text(header + text, encoding="utf-8", newline="\n")
     return path

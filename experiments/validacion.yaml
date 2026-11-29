@@ -1,4 +1,4 @@
-﻿name: validacion
+name: validacion
 description: Validación contra el frente exacto. El NSGA-II corre sobre la misma malla discreta que la fuerza bruta (4 niveles de CPU, 3 repartos de tráfico).
 kind: validation
 scenarios: [reducido_3x2]

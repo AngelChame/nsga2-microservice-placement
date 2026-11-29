@@ -1,4 +1,4 @@
-﻿name: poblacion
+name: poblacion
 description: Tamaño de población con el mismo presupuesto (~30 000 evaluaciones).
 kind: compare
 scenarios: [base_6x4]

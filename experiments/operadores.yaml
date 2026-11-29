@@ -1,4 +1,4 @@
-﻿name: operadores
+name: operadores
 description: Mutación polinomial (por defecto) contra la gaussiana del prototipo, ambas con SBX acotada (D32).
 kind: compare
 scenarios: [base_6x4]

@@ -1,4 +1,4 @@
-﻿name: grande
+name: grande
 description: El mismo experimento en el escenario grande 12×8 (288 genes).
 kind: compare
 scenarios: [grande_12x8]
