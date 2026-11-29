@@ -1,0 +1,12 @@
+﻿name: robustez
+description: Cinco instancias 12×8 generadas con otras semillas, para comprobar que el resultado no depende de una sola instancia.
+kind: compare
+scenarios:
+  - escenarios/robustez/grande_12x8_r1.yaml
+  - escenarios/robustez/grande_12x8_r2.yaml
+  - escenarios/robustez/grande_12x8_r3.yaml
+  - escenarios/robustez/grande_12x8_r4.yaml
+  - escenarios/robustez/grande_12x8_r5.yaml
+seeds: 10
+configs:
+  - { label: "población 100, 300 generaciones", pop_size: 100, generations: 300 }

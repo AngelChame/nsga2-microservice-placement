@@ -1,0 +1,8 @@
+﻿name: operadores
+description: Mutación polinomial (por defecto) contra la gaussiana del prototipo, ambas con SBX acotada (D32).
+kind: compare
+scenarios: [base_6x4]
+seeds: 30
+configs:
+  - { label: "SBX + polinomial", pop_size: 100, generations: 300, mutation: polynomial }
+  - { label: "SBX + gaussiana", pop_size: 100, generations: 300, mutation: gaussian, mutation_prob: 0.05, mutation_sigma: 0.1 }

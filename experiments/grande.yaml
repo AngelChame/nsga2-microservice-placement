@@ -1,0 +1,7 @@
+﻿name: grande
+description: El mismo experimento en el escenario grande 12×8 (288 genes).
+kind: compare
+scenarios: [grande_12x8]
+seeds: 30
+configs:
+  - { label: "población 100, 300 generaciones", pop_size: 100, generations: 300 }

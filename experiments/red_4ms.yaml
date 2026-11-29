@@ -1,0 +1,8 @@
+﻿name: red_4ms
+description: Sensibilidad a la latencia de red. Con 4 ms (servidores cercanos) la latencia casi no choca con la disponibilidad.
+kind: compare
+scenarios: [base_6x4]
+overrides: { network_latency_ms: 4 }
+seeds: 30
+configs:
+  - { label: "población 100, 300 generaciones", pop_size: 100, generations: 300 }

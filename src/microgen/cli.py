@@ -6,10 +6,13 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from microgen import __version__
 from microgen.compare import compare_once
 from microgen.evaluator import Evaluator
+from microgen.experiment import ExperimentSpec, run_experiment, save_results
+from microgen.generator import generate, write_scenario
 from microgen.nsga2 import MUTATIONS, NSGA2, NSGA2Config
 from microgen.runlog import RunRecorder, generation_stats, save_run
 from microgen.scenario import available_scenarios, load_scenario
@@ -115,6 +118,52 @@ def _cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_generate(args: argparse.Namespace) -> int:
+    data = generate(args.name, args.services, args.servers, args.seed, traffic=args.traffic)
+    out = Path(args.out) if args.out else Path("escenarios") / f"{args.name}.yaml"
+    write_scenario(data, out)
+    print(f"{args.name}: {args.services} servicios x {args.servers} servidores -> {out}")
+    return 0
+
+
+def _print_experiment(result: dict[str, Any]) -> None:
+    for g in result["groups"]:
+        print(f"\n{g['scenario']} · {g['label']}")
+        if "validation" in g:
+            v = g["validation"]
+            s = v["summary"]
+            print(
+                f"  frente exacto: {v['exact_front_size']} planes de {v['plans_in_grid']}"
+                f" ({v['brute_force_seconds']:.1f} s); NSGA-II con {v['evaluations_per_run']}"
+                f" evaluaciones encuentra el {s['match_rate']['mean'] * 100:.1f} %"
+                f" ± {s['match_rate']['std'] * 100:.1f} y logra"
+                f" {s['hv3d_ratio']['mean'] * 100:.2f} % del hipervolumen exacto"
+            )
+            continue
+        s = g["summary"]
+        for m in ("hv2d", "hv3d", "best_cost", "best_latency_ms", "best_nines", "front"):
+            ga, rnd = s["ga"][m], s["random"][m]
+            print(
+                f"  {m:<16} NSGA-II {ga['mean']:9.4f} ± {ga['std']:.4f}"
+                f"   aleatoria {rnd['mean']:9.4f} ± {rnd['std']:.4f}"
+            )
+        for m, w in s["wilcoxon"].items():
+            print(
+                f"  Wilcoxon {m}: p = {w['p_value']:.2e} (NSGA-II gana {w['ga_wins']} de {w['n']})"
+            )
+
+
+def _cmd_experiment(args: argparse.Namespace) -> int:
+    for path in args.files:
+        spec = ExperimentSpec.load(path)
+        print(f"== {spec.name} ({spec.kind}) ==")
+        result = run_experiment(spec, seeds=args.seeds)
+        out = save_results(result, args.out_dir)
+        _print_experiment(result)
+        print(f"-> {out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="microgen", description=__doc__)
     parser.add_argument("--version", action="version", version=f"microgen {__version__}")
@@ -151,6 +200,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pop", type=int, default=d.pop_size, help="tamaño de población")
     p.add_argument("--gens", type=int, default=d.generations, help="generaciones")
     p.set_defaults(func=_cmd_compare)
+
+    p = sub.add_parser("generate", help="genera un escenario grande con semilla fija")
+    p.add_argument("name")
+    p.add_argument("--services", type=int, default=12)
+    p.add_argument("--servers", type=int, default=8)
+    p.add_argument("--seed", type=int, required=True)
+    p.add_argument("--traffic", type=float, default=80.0)
+    p.add_argument("--out", help="ruta del YAML (por defecto escenarios/<name>.yaml)")
+    p.set_defaults(func=_cmd_generate)
+
+    p = sub.add_parser("experiment", help="corre experimentos de varias semillas")
+    p.add_argument("files", nargs="+", help="archivos experiments/*.yaml")
+    p.add_argument("--seeds", type=int, help="sobrescribe el número de semillas (pruebas rápidas)")
+    p.add_argument("--out-dir", default="results/experiments")
+    p.set_defaults(func=_cmd_experiment)
     return parser
 
 

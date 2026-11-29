@@ -1,0 +1,9 @@
+﻿name: poblacion
+description: Tamaño de población con el mismo presupuesto (~30 000 evaluaciones).
+kind: compare
+scenarios: [base_6x4]
+seeds: 10
+configs:
+  - { label: "población 50, 600 generaciones", pop_size: 50, generations: 600 }
+  - { label: "población 100, 300 generaciones", pop_size: 100, generations: 300 }
+  - { label: "población 200, 150 generaciones", pop_size: 200, generations: 150 }
