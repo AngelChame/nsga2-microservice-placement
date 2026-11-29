@@ -7,12 +7,13 @@ MicroGen tiene una sola fuente de verdad para el modelo y el algoritmo: el paque
 | Módulo | Responsabilidad | Estado |
 |---|---|---|
 | `scenario.py` | Carga y valida escenarios YAML; exige la procedencia de cada valor. | Hecho |
-| `cli.py` | Comando `microgen` (`scenarios`, `show`, `run`). | Hecho |
+| `cli.py` | Comando `microgen` (`scenarios`, `show`, `run`, `compare`). | Hecho |
 | `evaluator.py` | Costo, latencia, indisponibilidad y violación de restricciones, vectorizado sobre la población ([modelo](modelo.md)). | Hecho |
-| `nsga2.py` | NSGA-II propio con regla de Deb, SBX y mutación gaussiana; entrega una generación a la vez (generador). | Hecho |
+| `nsga2.py` | NSGA-II propio con regla de Deb, SBX acotada y mutación polinomial; entrega una generación a la vez ([algoritmo](algoritmo.md)). | Hecho |
 | `runlog.py` | Archivo JSON `microgen-run` con cada generación, para reproducir y repetir corridas. | Hecho |
-| `baselines.py` | Búsqueda aleatoria y regla simple. | Pendiente |
-| `metrics.py` | Hipervolumen 2D y 3D, knee point, dominancia entre frentes. | Pendiente |
+| `baselines.py` | Búsqueda aleatoria y regla simple ([algoritmo](algoritmo.md)). | Hecho |
+| `metrics.py` | Hipervolumen 2D y 3D normalizados, cobertura, knee point y extremos. | Hecho |
+| `compare.py` | Una corrida de NSGA-II contra aleatoria y regla simple (`microgen compare`). | Hecho |
 | `bruteforce.py` | Frente exacto del escenario reducido. | Pendiente |
 | `stats.py` | 30 semillas, media ± desviación, Wilcoxon. | Pendiente |
 | `report.py` | Gráficas y tablas del formulario. | Pendiente |
@@ -36,4 +37,4 @@ El primer servicio es el punto de entrada (frontend) y llama a todos los demás 
 
 ## Corridas
 
-`microgen run <escenario> --seed N` guarda en `results/runs/` un archivo `microgen-run` (formato descrito en `src/microgen/runlog.py`) con, por generación, los objetivos, la violación y el rango de cada individuo, más estadísticas. Solo la última población guarda sus genes; cualquier generación anterior se reconstruye bit por bit volviendo a correr con el escenario, la configuración y la semilla guardados (las pruebas lo verifican).
+`microgen run <escenario> --seed N` guarda en `results/runs/` un archivo `microgen-run` (formato descrito en `src/microgen/runlog.py`) con, por generación, los objetivos, la violación y el rango de cada individuo, más estadísticas (mejor y promedio, hipervolumen 2D y 3D, y los índices de los planes destacados). Solo la última población guarda sus genes; cualquier generación anterior se reconstruye bit por bit volviendo a correr con el escenario, la configuración y la semilla guardados (las pruebas lo verifican).
