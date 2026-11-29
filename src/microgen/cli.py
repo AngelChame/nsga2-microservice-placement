@@ -8,8 +8,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from microgen import __version__
+from microgen.compare import compare_once
 from microgen.evaluator import Evaluator
-from microgen.nsga2 import NSGA2, NSGA2Config
+from microgen.nsga2 import MUTATIONS, NSGA2, NSGA2Config
 from microgen.runlog import RunRecorder, generation_stats, save_run
 from microgen.scenario import available_scenarios, load_scenario
 
@@ -48,7 +49,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
         generations=args.gens,
         crossover_prob=args.pc,
         crossover_eta=args.eta,
+        mutation=args.mutation,
         mutation_prob=args.pm,
+        mutation_eta=args.eta_m,
         mutation_sigma=args.sigma,
         seed=args.seed,
     )
@@ -68,6 +71,47 @@ def _cmd_run(args: argparse.Namespace) -> int:
         f"{doc['meta']['evaluations']} evaluaciones, {doc['meta']['generations']} generaciones,"
         f" {doc['meta']['elapsed_s']} s -> {out}"
     )
+    return 0
+
+
+def _fmt_unav(u: float) -> str:
+    return f"{(1 - u) * 100:.4f} % ({u:.2e})"
+
+
+def _cmd_compare(args: argparse.Namespace) -> int:
+    sc = load_scenario(args.scenario)
+    config = NSGA2Config(pop_size=args.pop, generations=args.gens, seed=args.seed)
+    cmp = compare_once(sc, config, random_seed=args.seed + 1000)
+    print(
+        f"{sc.name}: {cmp.evaluations} evaluaciones por método · NSGA-II {cmp.ga_seconds:.2f} s"
+        f" · aleatoria {cmp.random_seconds:.2f} s"
+    )
+    head = f"{'Método':<13}{'Frente':>7}{'HV 2D':>8}{'HV 3D':>8}{'Costo':>9}{'Lat. ms':>9}"
+    print(head + "  Mejor disponibilidad")
+    for r in cmp.rows():
+        print(
+            f"{r['method']:<13}{r['front_size']:>7}{r['hv2d']:>8.4f}{r['hv3d']:>8.4f}"
+            f"{r['best_cost']:>9.2f}{r['best_latency_ms']:>9.1f}  "
+            f"{_fmt_unav(r['best_unavailability'])}"
+        )
+    rows = cmp.rows()
+    print(
+        f"\nEl frente del NSGA-II cubre el {rows[0]['covers_other'] * 100:.0f} % del frente"
+        f" aleatorio; el aleatorio cubre el {rows[1]['covers_other'] * 100:.0f} % del NSGA-II."
+    )
+    print("\nPlanes destacados del frente del NSGA-II:")
+    names = {
+        "balanced": "Equilibrado",
+        "cheapest": "Más barato",
+        "fastest": "Más rápido",
+        "most_available": "Más disponible",
+    }
+    for key, idx in cmp.picks().items():
+        f = cmp.ga_front[idx]
+        print(
+            f"  {names[key]:<15} costo {f[0]:6.2f} · latencia {f[1]:7.1f} ms ·"
+            f" disponibilidad {_fmt_unav(f[2])}"
+        )
     return 0
 
 
@@ -91,11 +135,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gens", type=int, default=d.generations, help="generaciones")
     p.add_argument("--pc", type=float, default=d.crossover_prob, help="prob. de cruza por pareja")
     p.add_argument("--eta", type=float, default=d.crossover_eta, help="índice de SBX")
-    p.add_argument("--pm", type=float, default=d.mutation_prob, help="prob. de mutación por gen")
-    p.add_argument("--sigma", type=float, default=d.mutation_sigma, help="desv. de la mutación")
+    p.add_argument("--mutation", choices=MUTATIONS, default=d.mutation, help="tipo de mutación")
+    p.add_argument(
+        "--pm", type=float, default=d.mutation_prob, help="prob. de mutación por gen (1/n)"
+    )
+    p.add_argument("--eta-m", type=float, default=d.mutation_eta, help="índice de la polinomial")
+    p.add_argument("--sigma", type=float, default=d.mutation_sigma, help="desv. de la gaussiana")
     p.add_argument("--out", help="archivo de salida (por defecto results/runs/...)")
     p.add_argument("--quiet", action="store_true", help="no imprime el progreso")
     p.set_defaults(func=_cmd_run)
+
+    p = sub.add_parser("compare", help="NSGA-II contra búsqueda aleatoria y regla simple")
+    p.add_argument("scenario", help="nombre en escenarios/ o ruta a un YAML")
+    p.add_argument("--seed", type=int, default=d.seed)
+    p.add_argument("--pop", type=int, default=d.pop_size, help="tamaño de población")
+    p.add_argument("--gens", type=int, default=d.generations, help="generaciones")
+    p.set_defaults(func=_cmd_compare)
     return parser
 
 

@@ -8,7 +8,8 @@ Format ``microgen-run`` version 1::
                evaluations, generations, elapsed_s},
       "generations": [
         {"gen": 0, "evaluations": 100,
-         "stats": {n_feasible, front_size, best: [3], mean: [3], min_violation},
+         "stats": {n_feasible, front_size, best: [3], mean: [3], min_violation,
+                   hv2d, hv3d, picks: {cheapest, fastest, most_available, balanced}},
          "F": [[cost, latency_ms, unavailability], ...],   # one row per individual
          "violation": [...], "rank": [...]}
         ...
@@ -35,6 +36,8 @@ from typing import Any
 import numpy as np
 
 from microgen import __version__
+from microgen.evaluator import Evaluator
+from microgen.metrics import Reference, extremes, knee_point
 from microgen.nsga2 import Generation
 from microgen.scenario import Scenario
 
@@ -54,23 +57,38 @@ def _rows(a: np.ndarray) -> list[list[float | None]]:
     return [[_round(float(v)) for v in row] for row in a]
 
 
-def generation_stats(gen: Generation) -> dict[str, Any]:
+def generation_stats(gen: Generation, reference: Reference | None = None) -> dict[str, Any]:
+    """Summary of a generation. With a reference point it also carries the normalized
+    hypervolumes of the current front and the population indices of the picks (balanced =
+    knee point, cheapest, fastest, most available)."""
     feas = gen.feasible
     F = gen.F[feas]
-    return {
+    stats: dict[str, Any] = {
         "n_feasible": int(feas.sum()),
         "front_size": int(gen.front_mask.sum()),
         "best": [_round(float(v)) for v in np.min(F, axis=0)] if len(F) else [None] * 3,
         "mean": [_round(float(v)) for v in np.mean(F, axis=0)] if len(F) else [None] * 3,
         "min_violation": _round(float(np.min(gen.violation))),
     }
+    if reference is not None:
+        idx = np.flatnonzero(gen.front_mask)
+        front = gen.F[idx]
+        stats["hv2d"] = _round(reference.hv2d(front))
+        stats["hv3d"] = _round(reference.hv3d(front))
+        if len(idx):
+            picks = {k: int(idx[v]) for k, v in extremes(front).items()}
+            picks["balanced"] = int(idx[knee_point(front)])
+            stats["picks"] = picks
+        else:
+            stats["picks"] = None
+    return stats
 
 
-def generation_record(gen: Generation) -> dict[str, Any]:
+def generation_record(gen: Generation, reference: Reference | None = None) -> dict[str, Any]:
     return {
         "gen": gen.index,
         "evaluations": gen.evaluations,
-        "stats": generation_stats(gen),
+        "stats": generation_stats(gen, reference),
         "F": _rows(gen.F),
         "violation": [_round(float(v)) for v in gen.violation],
         "rank": [int(r) for r in gen.rank],
@@ -104,10 +122,14 @@ class RunRecorder:
     generations: list[dict[str, Any]] = field(default_factory=list)
     last: Generation | None = None
     _start: float = field(default_factory=time.perf_counter)
+    reference: Reference = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.reference = Reference.for_evaluator(Evaluator(self.scenario))
 
     def record(self, gens: Iterable[Generation]) -> Iterator[Generation]:
         for gen in gens:
-            self.generations.append(generation_record(gen))
+            self.generations.append(generation_record(gen, self.reference))
             self.last = gen
             yield gen
 
