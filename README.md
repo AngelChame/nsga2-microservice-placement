@@ -39,7 +39,7 @@ make reproduce                             # todos los experimentos y el reporte
 
 ## Resultados
 
-El reporte completo, con las figuras que pide el formulario (evolución, frentes de Pareto, los planes destacados con su mapa de calor de CPU y las comparaciones), está en [docs/resultados/reporte.md](docs/resultados/reporte.md) y se regenera con `make reproduce`.
+El reporte completo, con las figuras que pide el formulario (evolución, frentes de Pareto, los planes destacados con su mapa de calor de CPU y las comparaciones), está en [docs/resultados/reporte.md](docs/resultados/reporte.md) y se regenera con `make reproduce`. Los hallazgos principales, la lista de salidas del formulario y las limitaciones están en [docs/entrega.md](docs/entrega.md).
 
 ## Cómo está hecho
 

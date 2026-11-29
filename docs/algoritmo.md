@@ -7,16 +7,25 @@ Implementación propia de NSGA-II (Deb et al., 2002), sin librerías de optimiza
 | Pieza | Elección | Valor por defecto |
 |---|---|---|
 | Representación | 3·S·M reales en [0, 1] (ver [modelo](modelo.md)) | 72 genes en 6×4 |
-| Población inicial | uniforme en [0, 1] | 100 individuos |
+| Población inicial | densidad de réplicas y escala de CPU sorteadas por individuo (`sampling: varied`); también `uniform` | 100 individuos |
 | Restricciones | dominancia con restricciones (regla de Deb): factible gana a infactible; entre infactibles, menor violación | |
-| Ordenamiento | frentes no dominados + distancia de crowding | |
+| Ordenamiento | frentes no dominados + distancia de crowding medida en (costo, latencia, log10 indisponibilidad) | |
 | Selección | torneo binario: menor rango; a igual rango, mayor crowding | |
 | Cruza | SBX acotada a [0, 1] (forma del código de referencia de NSGA-II): por pareja con prob. 0.9, cada gen con prob. 0.5, intercambio de hijos con prob. 0.5 | η = 15 |
 | Mutación | polinomial acotada (Deb), prob. 1/n por gen | η = 20 |
 | Reemplazo | (μ + λ): padres e hijos juntos, se quedan los mejores por rango y crowding | |
+| Resultado | archivo externo con todos los planes factibles no dominados que evaluó (la población es lo que se anima) | |
 | Semilla | `numpy.random.default_rng(seed)`; misma semilla, misma corrida bit por bit | |
 
 También está disponible la mutación gaussiana del prototipo en JavaScript (`--mutation gaussian`).
+
+### Población inicial y archivo externo
+
+Con genes uniformes casi ningún plan inicial es denso y con poca CPU, que es donde están los planes más disponibles (todas las réplicas caben en 8 CPU por servidor). El NSGA-II no llegaba a esa zona: su mejor disponibilidad media era ~4.2 nueves, frente a los 5 de la regla simple. Con la población inicial de densidad y escala variadas llega al máximo posible (7.8 nueves en el 6×4).
+
+La búsqueda aleatoria usa el mismo muestreo y guarda todos sus no dominados, por eso el NSGA-II también guarda los suyos en un archivo externo: así ambos métodos se comparan con el mismo presupuesto, el mismo muestreo y el mismo criterio de "qué encontró".
+
+La distancia de crowding se mide con la indisponibilidad en log10: la dominancia no cambia, pero los planes se reparten por "nueves" y el extremo más disponible del frente no se vacía.
 
 ### Por qué SBX acotada y mutación polinomial
 
