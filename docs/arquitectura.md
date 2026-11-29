@@ -14,9 +14,10 @@ MicroGen tiene una sola fuente de verdad para el modelo y el algoritmo: el paque
 | `baselines.py` | Búsqueda aleatoria y regla simple ([algoritmo](algoritmo.md)). | Hecho |
 | `metrics.py` | Hipervolumen 2D y 3D normalizados, cobertura, knee point y extremos. | Hecho |
 | `compare.py` | Una corrida de NSGA-II contra aleatoria y regla simple (`microgen compare`). | Hecho |
-| `bruteforce.py` | Frente exacto del escenario reducido. | Pendiente |
-| `stats.py` | 30 semillas, media ± desviación, Wilcoxon. | Pendiente |
-| `report.py` | Gráficas y tablas del formulario. | Pendiente |
+| `generator.py` | Escenarios grandes con semilla fija (`microgen generate`). | Hecho |
+| `bruteforce.py` | Frente exacto del escenario reducido sobre una malla, y evaluador que lleva al NSGA-II a la misma malla. | Hecho |
+| `experiment.py` | Experimentos de varias semillas (`experiments/*.yaml`): media ± desviación, Wilcoxon pareado, curvas de convergencia, sensibilidad y validación. | Hecho |
+| `report.py` | Gráficas y tablas del formulario en `docs/resultados/` (`microgen report`). | Hecho |
 | `server.py` | FastAPI + WebSocket, modo en vivo y repetición. | Pendiente |
 
 ## Escenarios
@@ -38,3 +39,16 @@ El primer servicio es el punto de entrada (frontend) y llama a todos los demás 
 ## Corridas
 
 `microgen run <escenario> --seed N` guarda en `results/runs/` un archivo `microgen-run` (formato descrito en `src/microgen/runlog.py`) con, por generación, los objetivos, la violación y el rango de cada individuo, más estadísticas (mejor y promedio, hipervolumen 2D y 3D, y los índices de los planes destacados). Solo la última población guarda sus genes; cualquier generación anterior se reconstruye bit por bit volviendo a correr con el escenario, la configuración y la semilla guardados (las pruebas lo verifican).
+
+## Escenarios disponibles
+
+| Escenario | Tamaño | Uso |
+|---|---|---|
+| `base_6x4` | 6 × 4, 72 genes | escenario registrado en el formulario |
+| `grande_12x8` | 12 × 8, 288 genes | demostración de escala (semilla 2026) |
+| `robustez/grande_12x8_r1..r5` | 12 × 8 | robustez: otras semillas |
+| `reducido_3x2` | 3 × 2, 18 genes | validación contra el frente exacto |
+
+## Experimentos
+
+Cada archivo de `experiments/` define escenarios, semillas y configuraciones. `microgen experiment experiments/base.yaml` guarda el resultado en `results/experiments/`. La semilla `s` del NSGA-II se empareja con la semilla `10000 + s` de la búsqueda aleatoria, de modo que la prueba de Wilcoxon compara corrida contra corrida.
