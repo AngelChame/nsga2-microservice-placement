@@ -6,15 +6,21 @@
 # Scripts folder is not on this terminal's PATH. Override with `make UV="..." <target>`.
 ifeq ($(OS),Windows_NT)
   PYTHON ?= python
+  EXE := .exe
+  HOME_DIR := $(subst \,/,$(USERPROFILE))
   UV_ON_PATH := $(shell where uv 2>NUL)
   PNPM_ON_PATH := $(shell where pnpm 2>NUL)
 else
   PYTHON ?= python3
+  EXE :=
+  HOME_DIR := $(HOME)
   UV_ON_PATH := $(shell command -v uv 2>/dev/null)
   PNPM_ON_PATH := $(shell command -v pnpm 2>/dev/null)
 endif
 ifneq ($(strip $(UV_ON_PATH)),)
   UV ?= uv
+else ifneq ($(wildcard $(HOME_DIR)/.local/bin/uv$(EXE)),)
+  UV ?= $(HOME_DIR)/.local/bin/uv$(EXE)
 else ifneq ($(findstring uv ,$(shell $(PYTHON) -m uv --version 2>&1)),)
   UV ?= $(PYTHON) -m uv
 endif
@@ -37,18 +43,20 @@ help:
 
 need-uv:
 ifeq ($(strip $(UV)),)
-	$(error No se encontró uv. Instálalo (https://docs.astral.sh/uv/getting-started/installation/) y abre una terminal nueva, o indica cómo llamarlo: make UV="ruta\uv.exe" setup)
+	$(error uv no encontrado. Corre 'make doctor' o instala uv: https://docs.astral.sh/uv/ (o usa: make UV="ruta/uv.exe" setup))
 endif
 
 need-pnpm:
 ifeq ($(strip $(PNPM_ON_PATH)),)
-	$(error No se encontró pnpm. Instálalo con "npm install -g pnpm" y abre una terminal nueva)
+	$(error pnpm no encontrado. Instala con: npm install -g pnpm (y abre una terminal nueva))
 endif
 
-doctor: need-uv need-pnpm
-	@echo uv: $(UV)
-	$(UV) --version
-	pnpm --version
+doctor:
+	@echo uv en el PATH: [$(strip $(UV_ON_PATH))]
+	@echo uv que se usara: [$(strip $(UV))]
+	@echo python: [$(PYTHON)]
+	@echo pnpm en el PATH: [$(strip $(PNPM_ON_PATH))]
+	@echo Si alguno sale vacio, abre una terminal nueva o revisa la instalacion (README).
 
 setup: need-uv need-pnpm
 	$(UV) sync --frozen
