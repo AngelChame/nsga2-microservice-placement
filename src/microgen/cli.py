@@ -175,6 +175,17 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from microgen.server import create_app
+
+    app = create_app(args.runs_dir, args.static_dir)
+    print(f"MicroGen en http://{args.host}:{args.port}")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="microgen", description=__doc__)
     parser.add_argument("--version", action="version", version=f"microgen {__version__}")
@@ -236,6 +247,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out-dir", default="docs/resultados")
     p.add_argument("--experiments-dir", default="results/experiments")
     p.set_defaults(func=_cmd_report)
+
+    p = sub.add_parser("serve", help="servidor de la interfaz (API y WebSocket)")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--runs-dir", default="results/runs")
+    p.add_argument("--static-dir", default="app/dist", help="interfaz compilada, si existe")
+    p.set_defaults(func=_cmd_serve)
     return parser
 
 

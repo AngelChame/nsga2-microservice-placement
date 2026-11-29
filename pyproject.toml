@@ -7,10 +7,13 @@ license = { text = "MIT" }
 authors = [{ name = "Angel Chame" }]
 requires-python = ">=3.11"
 dependencies = [
+    "fastapi>=0.165.0",
     "matplotlib>=3.11.2",
     "numpy>=1.26",
     "pyyaml>=6.0",
     "scipy>=1.17.1",
+    "uvicorn>=0.30",
+    "websockets>=17.4",
 ]
 
 [project.scripts]
@@ -23,6 +26,7 @@ dev = [
     "mypy>=1.10",
     "types-pyyaml>=6.0",
     "pymoo>=0.6.2",
+    "httpx>=0.29.0",
 ]
 
 [build-system]
@@ -35,6 +39,7 @@ packages = ["src/microgen"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 
 [tool.ruff]
 line-length = 100

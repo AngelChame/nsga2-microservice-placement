@@ -1,7 +1,7 @@
 # MicroGen: common tasks. Requires uv (https://docs.astral.sh/uv/).
 # Recipes are single commands so they run the same under sh and cmd.exe.
 
-.PHONY: help setup test lint typecheck check experiments report reproduce
+.PHONY: help setup test lint typecheck check experiments report reproduce demo app app-check run
 
 help:
 	@echo "make setup        instala las dependencias con versiones fijas (uv.lock)"
@@ -12,9 +12,13 @@ help:
 	@echo "make experiments  corre todos los experimentos de experiments/ (varios minutos)"
 	@echo "make report       genera docs/resultados/ (figuras y reporte.md)"
 	@echo "make reproduce    experiments + report: regenera todos los resultados"
+	@echo "make demo         genera las corridas de repetición de la interfaz"
+	@echo "make app          instala y compila la interfaz (pnpm)"
+	@echo "make run          demo + app + servidor en http://127.0.0.1:8000"
 
 setup:
 	uv sync --frozen
+	cd app && pnpm install --frozen-lockfile
 
 test:
 	uv run --frozen pytest
@@ -35,3 +39,15 @@ report:
 	uv run --frozen microgen report
 
 reproduce: experiments report
+demo:
+	uv run --frozen microgen run base_6x4 --seed 1 --quiet
+	uv run --frozen microgen run grande_12x8 --seed 1 --quiet
+
+app:
+	cd app && pnpm install --frozen-lockfile && pnpm build
+
+app-check:
+	cd app && pnpm check && pnpm vitest run
+
+run: demo app
+	uv run --frozen microgen serve
