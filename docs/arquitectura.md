@@ -8,7 +8,7 @@ MicroGen tiene una sola fuente de verdad para el modelo y el algoritmo: el paque
 |---|---|---|
 | `scenario.py` | Carga y valida escenarios YAML; exige la procedencia de cada valor. | Hecho |
 | `cli.py` | Comando `microgen`. | Hecho (escenarios) |
-| `evaluator.py` | Costo, latencia, indisponibilidad y violación de restricciones. | Pendiente |
+| `evaluator.py` | Costo, latencia, indisponibilidad y violación de restricciones, vectorizado sobre la población ([modelo](modelo.md)). | Hecho |
 | `nsga2.py` | NSGA-II propio con regla de Deb; registra cada generación. | Pendiente |
 | `baselines.py` | Búsqueda aleatoria y regla simple. | Pendiente |
 | `metrics.py` | Hipervolumen 2D y 3D, knee point, dominancia entre frentes. | Pendiente |
