@@ -9,12 +9,13 @@ Format ``microgen-run`` version 1::
       "generations": [
         {"gen": 0, "evaluations": 100,
          "stats": {n_feasible, front_size, best: [3], mean: [3], min_violation,
-                   hv2d, hv3d, picks: {cheapest, fastest, most_available, balanced}},
+                   archive_size, hv2d, hv3d (of the archive), picks (in the population): {...}},
          "F": [[cost, latency_ms, unavailability], ...],   # one row per individual
          "violation": [...], "rank": [...]}
         ...
       ],
-      "final": {"X": [[genes...], ...]}                    # genes of the last population
+      "final": {"X": [[genes...], ...],                    # genes of the last population
+                "archive_X": [...], "archive_F": [...]}     # every non-dominated plan found
     }
 
 Only the last population keeps its genes, to keep files small. Any earlier population can
@@ -73,8 +74,9 @@ def generation_stats(gen: Generation, reference: Reference | None = None) -> dic
     if reference is not None:
         idx = np.flatnonzero(gen.front_mask)
         front = gen.F[idx]
-        stats["hv2d"] = _round(reference.hv2d(front))
-        stats["hv3d"] = _round(reference.hv3d(front))
+        stats["archive_size"] = len(gen.archive_F)
+        stats["hv2d"] = _round(reference.hv2d(gen.archive_F))
+        stats["hv3d"] = _round(reference.hv3d(gen.archive_F))
         if len(idx):
             picks = {k: int(idx[v]) for k, v in extremes(front).items()}
             picks["balanced"] = int(idx[knee_point(front)])
@@ -152,7 +154,11 @@ class RunRecorder:
             },
             "generations": self.generations,
             # Full precision: rounding a presence gene could move it across 0.5.
-            "final": {"X": self.last.X.tolist()},
+            "final": {
+                "X": self.last.X.tolist(),
+                "archive_X": self.last.archive_X.tolist(),
+                "archive_F": self.last.archive_F.tolist(),
+            },
         }
 
 
