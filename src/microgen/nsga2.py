@@ -1,5 +1,9 @@
 """NSGA-II written for MicroGen (Deb et al., 2002), with constrained dominance.
 
+Crowding distances are measured on (cost, latency, log10 unavailability): dominance is the
+same on any monotonic transform, but spacing plans by "nines" keeps the highly available end
+of the front populated (D34).
+
 The algorithm is exposed as a generator (:meth:`NSGA2.iterate`) that yields one
 :class:`Generation` at a time, so a caller (CLI, experiment, WebSocket server) can
 record, stream, pause or step through it. Runs are fully determined by the scenario,
@@ -15,6 +19,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from microgen.evaluator import BoolArray, Evaluator, FloatArray
+from microgen.metrics import transform
 
 IntArray = NDArray[np.int64]
 
@@ -235,7 +240,7 @@ class NSGA2:
         X = rng.random((cfg.pop_size, self.evaluator.n_genes))
         F, viol = self._evaluate(X)
         rank = non_dominated_sort(F, viol)
-        cd = crowding_distance(F, rank)
+        cd = crowding_distance(transform(F), rank)
         gen = Generation(0, cfg.pop_size, X, F, viol, rank, cd)
         yield gen
 
@@ -246,13 +251,13 @@ class NSGA2:
             RF = np.vstack([gen.F, FQ])
             rv = np.concatenate([gen.violation, vQ])
             r_rank = non_dominated_sort(RF, rv)
-            r_cd = crowding_distance(RF, r_rank)
+            r_cd = crowding_distance(transform(RF), r_rank)
             keep = self._survivors(r_rank, r_cd, cfg.pop_size)
             X, F, viol = RX[keep], RF[keep], rv[keep]
             # Ranks and crowding are recomputed on the survivors so that they describe
             # the population as it is now (they drive the next tournament and the UI).
             rank = non_dominated_sort(F, viol)
-            cd = crowding_distance(F, rank)
+            cd = crowding_distance(transform(F), rank)
             gen = Generation(g, gen.evaluations + len(Q), X, F, viol, rank, cd)
             yield gen
 
