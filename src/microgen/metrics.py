@@ -49,12 +49,10 @@ def hypervolume_2d(F: FloatArray, ref: FloatArray) -> float:
     if len(P) == 0:
         return 0.0
     P = P[np.lexsort((P[:, 1], P[:, 0]))]  # by x, then y
-    area, best_y = 0.0, r[1]
-    for x, y in P:
-        if y < best_y:
-            area += (r[0] - x) * (best_y - y)
-            best_y = y
-    return float(area)
+    y = P[:, 1]
+    best_before = np.r_[r[1], np.minimum.accumulate(y)[:-1]]
+    gain = y < best_before  # points that lower the staircase
+    return float(((r[0] - P[:, 0]) * (best_before - y))[gain].sum())
 
 
 def hypervolume_3d(F: FloatArray, ref: FloatArray) -> float:
