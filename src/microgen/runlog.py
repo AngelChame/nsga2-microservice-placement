@@ -1,0 +1,150 @@
+"""Run files: every generation of a run, stored as JSON so it can be replayed exactly.
+
+Format ``microgen-run`` version 1::
+
+    {
+      "format": "microgen-run", "version": 1,
+      "meta": {microgen_version, created_utc, git_commit, algorithm, config, scenario,
+               evaluations, generations, elapsed_s},
+      "generations": [
+        {"gen": 0, "evaluations": 100,
+         "stats": {n_feasible, front_size, best: [3], mean: [3], min_violation},
+         "F": [[cost, latency_ms, unavailability], ...],   # one row per individual
+         "violation": [...], "rank": [...]}
+        ...
+      ],
+      "final": {"X": [[genes...], ...]}                    # genes of the last population
+    }
+
+Only the last population keeps its genes, to keep files small. Any earlier population can
+be rebuilt bit for bit by running again with the stored scenario, configuration and seed.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import subprocess
+import time
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from microgen import __version__
+from microgen.nsga2 import Generation
+from microgen.scenario import Scenario
+
+FORMAT = "microgen-run"
+VERSION = 1
+SIGNIFICANT_DIGITS = 7
+
+
+def _round(x: float) -> float | None:
+    """Round to a fixed number of significant digits; NaN/inf become None (valid JSON)."""
+    if not math.isfinite(x):
+        return None
+    return float(f"{x:.{SIGNIFICANT_DIGITS}g}")
+
+
+def _rows(a: np.ndarray) -> list[list[float | None]]:
+    return [[_round(float(v)) for v in row] for row in a]
+
+
+def generation_stats(gen: Generation) -> dict[str, Any]:
+    feas = gen.feasible
+    F = gen.F[feas]
+    return {
+        "n_feasible": int(feas.sum()),
+        "front_size": int(gen.front_mask.sum()),
+        "best": [_round(float(v)) for v in np.min(F, axis=0)] if len(F) else [None] * 3,
+        "mean": [_round(float(v)) for v in np.mean(F, axis=0)] if len(F) else [None] * 3,
+        "min_violation": _round(float(np.min(gen.violation))),
+    }
+
+
+def generation_record(gen: Generation) -> dict[str, Any]:
+    return {
+        "gen": gen.index,
+        "evaluations": gen.evaluations,
+        "stats": generation_stats(gen),
+        "F": _rows(gen.F),
+        "violation": [_round(float(v)) for v in gen.violation],
+        "rank": [int(r) for r in gen.rank],
+    }
+
+
+def git_commit() -> str | None:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            cwd=Path(__file__).resolve().parent,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    return out.stdout.strip() or None
+
+
+@dataclass
+class RunRecorder:
+    """Consumes generations (passing them through) and builds the run document."""
+
+    scenario: Scenario
+    config: dict[str, Any]
+    algorithm: str = "nsga2"
+    generations: list[dict[str, Any]] = field(default_factory=list)
+    last: Generation | None = None
+    _start: float = field(default_factory=time.perf_counter)
+
+    def record(self, gens: Iterable[Generation]) -> Iterator[Generation]:
+        for gen in gens:
+            self.generations.append(generation_record(gen))
+            self.last = gen
+            yield gen
+
+    def document(self) -> dict[str, Any]:
+        if self.last is None:
+            raise RuntimeError("no se registró ninguna generación")
+        return {
+            "format": FORMAT,
+            "version": VERSION,
+            "meta": {
+                "microgen_version": __version__,
+                "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+                "git_commit": git_commit(),
+                "algorithm": self.algorithm,
+                "config": self.config,
+                "scenario": self.scenario.to_dict(),
+                "evaluations": self.last.evaluations,
+                "generations": self.last.index,
+                "elapsed_s": round(time.perf_counter() - self._start, 3),
+            },
+            "generations": self.generations,
+            # Full precision: rounding a presence gene could move it across 0.5.
+            "final": {"X": self.last.X.tolist()},
+        }
+
+
+def save_run(document: dict[str, Any], path: str | Path) -> Path:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as fh:
+        json.dump(document, fh, ensure_ascii=False, separators=(",", ":"))
+    return path
+
+
+def load_run(path: str | Path) -> dict[str, Any]:
+    with Path(path).open(encoding="utf-8") as fh:
+        doc: dict[str, Any] = json.load(fh)
+    if doc.get("format") != FORMAT or doc.get("version") != VERSION:
+        raise ValueError(f"{path}: no es un archivo {FORMAT} v{VERSION}")
+    return doc
