@@ -1,6 +1,6 @@
 # Arquitectura
 
-MicroGen tiene una sola fuente de verdad para el modelo y el algoritmo: el paquete de Python `microgen`. La interfaz (cuando exista) solo dibuja lo que el servidor le envía y no recalcula nada.
+MicroGen tiene una sola fuente de verdad para el modelo y el algoritmo: el paquete de Python `microgen`. La interfaz solo dibuja lo que el servidor le envía y no recalcula nada.
 
 ## Módulos
 
@@ -18,7 +18,8 @@ MicroGen tiene una sola fuente de verdad para el modelo y el algoritmo: el paque
 | `bruteforce.py` | Frente exacto del escenario reducido sobre una malla, y evaluador que lleva al NSGA-II a la misma malla. | Hecho |
 | `experiment.py` | Experimentos de varias semillas (`experiments/*.yaml`): media ± desviación, Wilcoxon pareado, curvas de convergencia, sensibilidad y validación. | Hecho |
 | `report.py` | Gráficas y tablas del formulario en `docs/resultados/` (`microgen report`). | Hecho |
-| `server.py` | FastAPI + WebSocket, modo en vivo y repetición. | Pendiente |
+| `server.py` | FastAPI + WebSocket: escenarios, corridas guardadas, detalle de planes (reconstruye generaciones anteriores), línea base aleatoria y modo en vivo (`microgen serve`). | Hecho |
+| `app/` | Interfaz Svelte + D3 + Three.js (borrador 2): modo guiado de 6 pasos y modo Explorar; no recalcula el modelo. | Hecho |
 
 ## Escenarios
 
@@ -52,3 +53,17 @@ El primer servicio es el punto de entrada (frontend) y llama a todos los demás 
 ## Experimentos
 
 Cada archivo de `experiments/` define escenarios, semillas y configuraciones. `microgen experiment experiments/base.yaml` guarda el resultado en `results/experiments/`. La semilla `s` del NSGA-II se empareja con la semilla `10000 + s` de la búsqueda aleatoria, de modo que la prueba de Wilcoxon compara corrida contra corrida.
+
+## Servidor e interfaz
+
+`make run` genera las corridas de demostración (`results/runs/`), compila la interfaz (`app/dist`) y levanta `microgen serve` en http://127.0.0.1:8000. En desarrollo, `cd app && pnpm dev` sirve la interfaz con recarga y la conecta al servidor por proxy.
+
+| Ruta | Para qué |
+|---|---|
+| `GET /api/scenarios`, `/api/scenarios/{nombre}` | escenarios, con el plan de la regla simple |
+| `GET /api/runs`, `/api/runs/{id}` | corridas guardadas (modo repetición) |
+| `GET /api/runs/{id}/plan?gen=G&index=I` | detalle de un plan; las generaciones anteriores se reconstruyen con la semilla |
+| `GET /api/runs/{id}/baseline` | búsqueda aleatoria con el mismo presupuesto y muestreo |
+| `WS /ws/live` | corrida en vivo: `start`, `pause`, `resume`, `step`, `speed`, `plan`, `stop` |
+
+El servidor solo acepta nombres de escenario y de corrida que existen en disco (nunca rutas que mande el cliente) y escucha en 127.0.0.1 por defecto.

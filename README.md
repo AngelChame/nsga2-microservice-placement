@@ -8,7 +8,7 @@ MicroGen usa un **NSGA-II escrito desde cero** para proponer planes de despliegu
 - **Latencia** promedio de extremo a extremo (una cola M/M/1 por réplica más la latencia de red entre servidores).
 - **Disponibilidad** (probabilidad exacta, enumerando los estados de falla de los servidores).
 
-El resultado no es un único plan sino un **frente de Pareto**: los mejores compromisos posibles entre los tres objetivos. Una interfaz web muestra el clúster en 3D y el frente en 2D, movidos por la misma línea de tiempo, con un recorrido guiado para explicar el algoritmo.
+El resultado no es un único plan sino una **aproximación del frente de Pareto**: los mejores compromisos que encontró entre los tres objetivos (un algoritmo genético no garantiza el óptimo exacto; por eso se valida contra el frente exacto de un escenario reducido). Una interfaz web muestra el clúster en 3D y el frente en 2D, movidos por la misma línea de tiempo, con un recorrido guiado para explicar el algoritmo.
 
 > Todos los parámetros son valores de simulación, no mediciones de una infraestructura real. Cada escenario declara la procedencia de cada valor.
 
@@ -39,7 +39,7 @@ make reproduce                             # todos los experimentos y el reporte
 
 ## Resultados
 
-El reporte completo, con las figuras que pide el formulario (evolución, frentes de Pareto, los planes destacados con su mapa de calor de CPU y las comparaciones), está en [docs/resultados/reporte.md](docs/resultados/reporte.md) y se regenera con `make reproduce`.
+El reporte completo, con las figuras que pide el formulario (evolución, frentes de Pareto, los planes destacados con su mapa de calor de CPU y las comparaciones), está en [docs/resultados/reporte.md](docs/resultados/reporte.md) y se regenera con `make reproduce`. Los hallazgos principales, la lista de salidas del formulario y las limitaciones están en [docs/entrega.md](docs/entrega.md).
 
 ## Cómo está hecho
 
