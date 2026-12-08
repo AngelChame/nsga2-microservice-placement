@@ -76,6 +76,8 @@ nueves(x)  = −log10( max(indisponibilidad(x), indisp_min) )
 - **Rangos (corrida base, 296 planes del archivo):** costo 7.1–44.9, latencia 37–308 ms, nueves 1.06–7.82; la aptitud queda entre 0.78 y 4.29.
 - **Es monótona:** mejorar cualquier objetivo nunca baja la aptitud, así que el plan con la aptitud más alta siempre está en el frente de Pareto.
 - Código: `aptitud()` y `Reference.aptitud()` en `src/microgen/metrics.py`.
+- **Escalas ajustables:** `microgen run` y `microgen report` aceptan `--apt-costo` (por defecto, el plan más caro del escenario), `--apt-latencia` (por defecto 1000 ms) y `--apt-disponibilidad nueves|porcentaje` (por defecto nueves); la corrida guarda las escalas en `meta.aptitud`. En la interfaz, "Ajustar la aptitud" (bajo la tira del plan) cambia las mismas escalas y recalcula al instante la curva y el plan "Mejor aptitud". Solo cambia esta métrica: el NSGA-II y el frente son los mismos.
+- **Por qué importa la escala:** con nueves, pasar de 99 % a 99.999 % multiplica el primer factor por 2.5, así que gana el plan más disponible (corrida base: 35.6 de costo, 102 ms, 7.8 nueves). En porcentaje, 99 % y 99.999 % valen casi lo mismo (99 contra 99.999) y gana un plan barato y rápido (en el frente final: 11.8 de costo, 54 ms, 99 %; en la población de la generación 300 que muestra la interfaz: 12.75, 45 ms, 99 %).
 
 ## Supuestos y limitaciones
 

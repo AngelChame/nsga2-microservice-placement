@@ -10,6 +10,7 @@ Todos los números de esta página salen de `make reproduce` (30 semillas por co
 | Aptitud en forma de producto, `nueves × 1/(1 + costo/costo_ref) × 1/(1 + latencia/latencia_ref)` | `src/microgen/metrics.py` (`aptitud`); curva en `evolucion.png` (cuarta gráfica); fórmula en [modelo.md](modelo.md) |
 | Tabla del mejor individuo por generación | reporte, "Mejor individuo por generación"; todas las generaciones en `docs/resultados/mejor_por_generacion.csv` |
 | Valor de aptitud en la tabla de soluciones | reporte, columna "Aptitud" de "Planes destacados"; en la interfaz, tarjeta Aptitud y botón "Mejor aptitud" |
+| Escalas de la aptitud ajustables (costo y latencia de referencia, nueves o porcentaje) | `microgen run/report --apt-costo --apt-latencia --apt-disponibilidad`; en la interfaz, "Ajustar la aptitud" |
 | Frente de Pareto: costo contra latencia y costo contra disponibilidad | `docs/resultados/frentes.png`; en la interfaz, panel Frente de Pareto con los dos ejes |
 | Tres mejores individuos (más barato, más rápido, más disponible) | tabla "Planes destacados" del reporte, más el plan Equilibrado (knee point) |
 | Por individuo: tabla servicio × servidor con CPU y % de tráfico | reporte, "Despliegue de cada plan"; en la interfaz, pestaña Despliegue |
