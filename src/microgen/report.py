@@ -23,7 +23,7 @@ import numpy as np  # noqa: E402
 
 from microgen.baselines import random_search, simple_rule_plan  # noqa: E402
 from microgen.evaluator import Evaluator, FloatArray, Plan  # noqa: E402
-from microgen.metrics import Reference, coverage, extremes, knee_point  # noqa: E402
+from microgen.metrics import AptitudConfig, Reference, coverage, extremes, knee_point  # noqa: E402
 from microgen.nsga2 import NSGA2, Generation, NSGA2Config  # noqa: E402
 from microgen.scenario import Scenario, load_scenario  # noqa: E402
 
@@ -69,11 +69,14 @@ class ReferenceRun:
     rule_F: FloatArray
     seconds: float
     random_seconds: float
+    reference: Reference
 
 
-def reference_run(scenario: Scenario, config: NSGA2Config) -> ReferenceRun:
+def reference_run(
+    scenario: Scenario, config: NSGA2Config, apt: AptitudConfig | None = None
+) -> ReferenceRun:
     ev = Evaluator(scenario)
-    ref = Reference.for_evaluator(ev)
+    ref = Reference.for_evaluator(ev, apt)
     history = []
     t0 = time.perf_counter()
     last = None
@@ -109,7 +112,7 @@ def reference_run(scenario: Scenario, config: NSGA2Config) -> ReferenceRun:
     rule = simple_rule_plan(ev)
     return ReferenceRun(
         scenario, config, ev, history, last, X, F, rnd.F, rule, ev.evaluate(rule).F,
-        seconds, random_seconds,
+        seconds, random_seconds, ref,
     )  # fmt: skip
 
 
@@ -199,7 +202,7 @@ def fig_fronts(run: ReferenceRun, path: Path) -> None:
 
 def fig_heatmaps(run: ReferenceRun, path: Path) -> None:
     ev, sc = run.evaluator, run.scenario
-    picks = picks_of(run.front_F, Reference.for_evaluator(run.evaluator))
+    picks = picks_of(run.front_F, run.reference)
     fig, axes = plt.subplots(1, len(picks), figsize=(4.2 * len(picks), 3.8), sharey=True)
     for ax, (key, i) in zip(np.atleast_1d(axes), picks.items(), strict=True):
         p = ev.decode(run.front_X[i])
@@ -411,24 +414,48 @@ def load_experiments(directory: Path) -> dict[str, Any]:
     return out
 
 
+def _aptitud_text(ref: Reference, p: dict[str, Any]) -> str:
+    """Formula paragraph of the report; with the default scales it reads as it always did."""
+    if ref.apt == AptitudConfig():
+        return (
+            "`Aptitud = nueves × 1/(1 + costo/costo_ref) × 1/(1 + latencia/latencia_ref)`,"
+            f" con costo_ref = {ref.nadir[0]:.1f} (costo máximo posible del escenario),"
+            f" latencia_ref = {ref.nadir[1]:.0f} ms y un piso de"
+            f" {-ref.ideal[2]:.2f} nueves (la mejor disponibilidad posible). Un plan que rompe"
+            " una restricción vale 0. Es una métrica de reporte: el NSGA-II no la usa para"
+            " seleccionar.\n"
+        )
+    disp = "nueves" if p["availability"] == "nueves" else "porcentaje de disponibilidad"
+    return (
+        f"`Aptitud = {disp} × 1/(1 + costo/{p['cost_ref']:g}) × 1/(1 + latencia/"
+        f"{p['latency_ref']:g})`, con las escalas elegidas en la línea de comandos"
+        f" (`--apt-costo`, `--apt-latencia`, `--apt-disponibilidad`; por defecto costo_ref ="
+        f" {ref.nadir[0]:.1f}, latencia_ref = {ref.nadir[1]:.0f} ms y nueves). Un plan que"
+        " rompe una restricción vale 0. Es una métrica de reporte: el NSGA-II no la usa para"
+        " seleccionar, así que el frente es el mismo con cualquier escala.\n"
+    )
+
+
 def build_report(
     out_dir: str | Path = "docs/resultados",
     scenario: str = "base_6x4",
     config: NSGA2Config | None = None,
     experiments_dir: str | Path = "results/experiments",
+    apt: AptitudConfig | None = None,
 ) -> Path:
     config = config or NSGA2Config(pop_size=100, generations=300, seed=1)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     sc = load_scenario(scenario)
-    run = reference_run(sc, config)
+    run = reference_run(sc, config, apt)
     fig_evolution(run, out / "evolucion.png")
     fig_fronts(run, out / "frentes.png")
     fig_heatmaps(run, out / "mapas_cpu.png")
     experiments = load_experiments(Path(experiments_dir))
     has_conv = fig_convergence(experiments, out / "convergencia.png")
 
-    ref = Reference.for_evaluator(run.evaluator)
+    ref = run.reference
+    apt_p = ref.aptitud_params()
     picks = picks_of(run.front_F, ref)
     front_apt = ref.aptitud(run.front_F)
     best_table = best_per_generation(run, out / "mejor_por_generacion.csv")
@@ -489,12 +516,7 @@ def build_report(
         "\n## Evolución de la aptitud\n",
         "![Evolución](evolucion.png)\n",
         "La cuarta gráfica es la aptitud en forma de producto que pide el curso:\n",
-        "`Aptitud = nueves × 1/(1 + costo/costo_ref) × 1/(1 + latencia/latencia_ref)`,"
-        f" con costo_ref = {ref.nadir[0]:.1f} (costo máximo posible del escenario),"
-        f" latencia_ref = {ref.nadir[1]:.0f} ms y un piso de"
-        f" {-ref.ideal[2]:.2f} nueves (la mejor disponibilidad posible). Un plan que rompe una"
-        " restricción vale 0. Es una métrica de reporte: el NSGA-II no la usa para"
-        " seleccionar.\n",
+        _aptitud_text(ref, apt_p),
         "### Mejor individuo por generación\n",
         "El de mayor aptitud en cada generación (muestra; todas las generaciones están en"
         " `mejor_por_generacion.csv`).\n",

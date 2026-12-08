@@ -198,6 +198,7 @@ def create_app(
                 "detail": _plan_detail(ev, ev.encode(plan)),
             },
             "reference": {"ideal": ref.ideal.tolist(), "nadir": ref.nadir.tolist()},
+            "aptitud": ref.aptitud_params(),
         }
 
     @app.get("/api/runs")
@@ -279,6 +280,7 @@ class LiveSession:
                     "type": "started",
                     "scenario": sc.to_dict(),
                     "config": self.config.to_dict(),
+                    "aptitud": self.reference.aptitud_params(),
                 }
             )
         elif action == "pause":

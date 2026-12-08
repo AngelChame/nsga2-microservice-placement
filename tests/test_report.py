@@ -29,3 +29,16 @@ def test_report_without_experiments(tmp_path):
     rows = (tmp_path / "rep" / "mejor_por_generacion.csv").read_text(encoding="utf-8").splitlines()
     assert len(rows) == 1 + 16  # encabezado + generaciones 0..15
     assert rows[0].startswith("Generación,Aptitud mejor")  # says how to add the multi-seed tables
+
+
+def test_aptitud_text_names_the_scales(base):
+    from microgen.evaluator import Evaluator
+    from microgen.metrics import AptitudConfig, Reference
+    from microgen.report import _aptitud_text
+
+    ev = Evaluator(base)
+    ref = Reference.for_evaluator(ev)
+    assert "costo_ref = 54.4" in _aptitud_text(ref, ref.aptitud_params())
+    custom = Reference.for_evaluator(ev, AptitudConfig(7.5, 100.0, "porcentaje"))
+    text = _aptitud_text(custom, custom.aptitud_params())
+    assert "porcentaje" in text and "costo/7.5" in text and "latencia/100" in text

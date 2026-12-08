@@ -5,7 +5,7 @@ import pytest
 
 from microgen.cli import main
 from microgen.evaluator import Evaluator
-from microgen.metrics import Reference
+from microgen.metrics import AptitudConfig, Reference
 from microgen.nsga2 import NSGA2, NSGA2Config
 from microgen.runlog import RunRecorder, load_run, save_run
 from microgen.scenario import from_dict
@@ -17,6 +17,23 @@ def record(base):
     rec = RunRecorder(base, CFG.to_dict())
     gens = list(rec.record(NSGA2(Evaluator(base), CFG).iterate()))
     return rec.document(), gens
+
+
+def test_aptitud_scales_are_stored_and_used(base):
+    doc, _ = record(base)
+    assert doc["meta"]["aptitud"]["availability"] == "nueves"
+    assert doc["meta"]["aptitud"]["cost_ref"] == pytest.approx(54.4)
+    apt = AptitudConfig(cost_ref=10.0, latency_ref=100.0, availability="porcentaje")
+    rec = RunRecorder(base, CFG.to_dict(), aptitud=apt)
+    gens = list(rec.record(NSGA2(Evaluator(base), CFG).iterate()))
+    doc2 = rec.document()
+    assert doc2["meta"]["aptitud"]["cost_ref"] == 10.0
+    assert doc2["meta"]["aptitud"]["availability"] == "porcentaje"
+    # el NSGA-II no cambia: mismos objetivos generación por generación
+    assert [g["F"] for g in doc2["generations"]] == [g["F"] for g in doc["generations"]]
+    ref = Reference.for_evaluator(Evaluator(base), apt)
+    a = ref.aptitud(gens[-1].F, gens[-1].violation)
+    assert doc2["generations"][-1]["stats"]["aptitud_best"] == pytest.approx(a.max(), rel=1e-6)
 
 
 def test_document_structure(base):

@@ -13,6 +13,7 @@ from microgen.compare import compare_once
 from microgen.evaluator import Evaluator
 from microgen.experiment import ExperimentSpec, run_experiment, save_results
 from microgen.generator import generate, write_scenario
+from microgen.metrics import AVAILABILITY_MODES, AptitudConfig
 from microgen.nsga2 import MUTATIONS, NSGA2, NSGA2Config
 from microgen.runlog import RunRecorder, generation_stats, save_run
 from microgen.sampling import SAMPLERS
@@ -60,7 +61,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         sampling=args.sampling,
         seed=args.seed,
     )
-    recorder = RunRecorder(sc, config.to_dict())
+    recorder = RunRecorder(sc, config.to_dict(), aptitud=_aptitud_config(args))
     for gen in recorder.record(NSGA2(Evaluator(sc), config).iterate()):
         if not args.quiet and (gen.index % max(1, config.generations // 10) == 0):
             st = generation_stats(gen, recorder.reference)
@@ -171,7 +172,9 @@ def _cmd_report(args: argparse.Namespace) -> int:
     from microgen.report import build_report  # matplotlib loads only when needed
 
     config = NSGA2Config(pop_size=args.pop, generations=args.gens, seed=args.seed)
-    path = build_report(args.out_dir, args.scenario, config, args.experiments_dir)
+    path = build_report(
+        args.out_dir, args.scenario, config, args.experiments_dir, _aptitud_config(args)
+    )
     print(f"reporte -> {path}")
     return 0
 
@@ -185,6 +188,41 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     print(f"MicroGen en http://{args.host}:{args.port}")
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     return 0
+
+
+def _aptitud_config(args: argparse.Namespace) -> AptitudConfig:
+    return AptitudConfig(args.apt_costo, args.apt_latencia, args.apt_disponibilidad)
+
+
+def _positive(text: str) -> float:
+    value = float(text)
+    if not value > 0:
+        raise argparse.ArgumentTypeError("debe ser mayor que 0")
+    return value
+
+
+def _add_aptitud_args(p: argparse.ArgumentParser) -> None:
+    """Scales of the product fitness. They change only the reported aptitud, never NSGA-II."""
+    d = AptitudConfig()
+    g = p.add_argument_group("aptitud producto (solo cambia el reporte, no el NSGA-II)")
+    g.add_argument(
+        "--apt-costo",
+        type=_positive,
+        default=d.cost_ref,
+        help="costo de referencia (por defecto: el plan más caro del escenario)",
+    )
+    g.add_argument(
+        "--apt-latencia",
+        type=_positive,
+        default=d.latency_ref,
+        help="latencia de referencia en ms (por defecto 1000)",
+    )
+    g.add_argument(
+        "--apt-disponibilidad",
+        choices=AVAILABILITY_MODES,
+        default=d.availability,
+        help="la disponibilidad entra como nueves o como porcentaje",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -216,6 +254,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sampling", choices=SAMPLERS, default=d.sampling, help="población inicial")
     p.add_argument("--out", help="archivo de salida (por defecto results/runs/...)")
     p.add_argument("--quiet", action="store_true", help="no imprime el progreso")
+    _add_aptitud_args(p)
     p.set_defaults(func=_cmd_run)
 
     p = sub.add_parser("compare", help="NSGA-II contra búsqueda aleatoria y regla simple")
@@ -247,6 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gens", type=int, default=300)
     p.add_argument("--out-dir", default="docs/resultados")
     p.add_argument("--experiments-dir", default="results/experiments")
+    _add_aptitud_args(p)
     p.set_defaults(func=_cmd_report)
 
     p = sub.add_parser("serve", help="servidor de la interfaz (API y WebSocket)")

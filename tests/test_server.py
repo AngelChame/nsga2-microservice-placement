@@ -60,6 +60,9 @@ def test_plan_genes_rule_detail_and_baseline(client, base):
     assert len(rule["detail"]["replicas"]) == 12
     # la aptitud producto viaja con cada plan; un plan válido tiene aptitud > 0
     assert rule["detail"]["aptitud"] > 0
+    # escalas por defecto de la aptitud, para los controles de la interfaz
+    apt = client.get("/api/scenarios/base_6x4").json()["aptitud"]
+    assert apt["cost_ref"] == pytest.approx(54.4) and apt["availability"] == "nueves"
     assert d["aptitud"] >= 0
     b = client.get("/api/runs/demo_s3/baseline").json()
     assert len(b["hv3d"]) == 7 and b["hv3d"] == sorted(b["hv3d"])  # archive only grows

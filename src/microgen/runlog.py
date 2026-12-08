@@ -5,7 +5,7 @@ Format ``microgen-run`` version 1::
     {
       "format": "microgen-run", "version": 1,
       "meta": {microgen_version, created_utc, git_commit, algorithm, config, scenario,
-               evaluations, generations, elapsed_s},
+               aptitud (scales of the product fitness), evaluations, generations, elapsed_s},
       "generations": [
         {"gen": 0, "evaluations": 100,
          "stats": {n_feasible, front_size, best: [3], mean: [3], min_violation,
@@ -39,7 +39,7 @@ import numpy as np
 
 from microgen import __version__
 from microgen.evaluator import Evaluator
-from microgen.metrics import Reference, extremes, knee_point
+from microgen.metrics import AptitudConfig, Reference, extremes, knee_point
 from microgen.nsga2 import Generation
 from microgen.scenario import Scenario
 
@@ -130,10 +130,11 @@ class RunRecorder:
     generations: list[dict[str, Any]] = field(default_factory=list)
     last: Generation | None = None
     _start: float = field(default_factory=time.perf_counter)
+    aptitud: AptitudConfig = field(default_factory=AptitudConfig)
     reference: Reference = field(init=False)
 
     def __post_init__(self) -> None:
-        self.reference = Reference.for_evaluator(Evaluator(self.scenario))
+        self.reference = Reference.for_evaluator(Evaluator(self.scenario), self.aptitud)
 
     def record(self, gens: Iterable[Generation]) -> Iterator[Generation]:
         for gen in gens:
@@ -154,6 +155,7 @@ class RunRecorder:
                 "algorithm": self.algorithm,
                 "config": self.config,
                 "scenario": self.scenario.to_dict(),
+                "aptitud": self.reference.aptitud_params(),
                 "evaluations": self.last.evaluations,
                 "generations": self.last.index,
                 "elapsed_s": round(time.perf_counter() - self._start, 3),
