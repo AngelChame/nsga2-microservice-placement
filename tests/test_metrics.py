@@ -5,6 +5,7 @@ from pymoo.indicators.hv import HV
 from microgen.evaluator import Evaluator
 from microgen.metrics import (
     Reference,
+    aptitud,
     coverage,
     extremes,
     hypervolume_2d,
@@ -78,3 +79,37 @@ def test_reference_normalizes_into_unit_box(base):
     assert (N[:, 2] >= 0).all() and (N[:, 2] <= 1).all()
     assert 0 < ref.hv3d(nondominated(F)) < 1
     assert ref.hv2d(np.empty((0, 3))) == 0.0
+
+
+# ------------------------------------------------------------- aptitud (producto)
+def test_aptitud_by_hand():
+    # nueves = 3, costo = costo_ref, latencia = latencia_ref -> 3 × 1/2 × 1/2
+    F = np.array([[10.0, 1000.0, 1e-3]])
+    assert aptitud(F, cost_ref=10.0)[0] == pytest.approx(0.75)
+    # costo 0 y latencia 0 -> solo quedan los nueves (1 + 0 nunca divide entre cero)
+    assert aptitud(np.array([[0.0, 0.0, 1e-4]]), cost_ref=10.0)[0] == pytest.approx(4.0)
+
+
+def test_aptitud_floor_infeasible_and_bad_refs():
+    F = np.array([[1.0, 50.0, 0.0], [1.0, 50.0, 1.0], [1.0, 50.0, 1e-3]])
+    a = aptitud(F, np.array([0.0, 0.0, 0.5]), cost_ref=10.0, unav_floor=1e-8)
+    assert np.isfinite(a).all()
+    assert a[0] == pytest.approx(8 / 1.1 / 1.05)  # indisponibilidad 0 se topa en el piso
+    assert a[1] == 0.0  # disponibilidad 0 -> 0 nueves
+    assert a[2] == 0.0  # rompe una restricción
+    with pytest.raises(ValueError):
+        aptitud(F, cost_ref=0.0)
+
+
+def test_aptitud_is_monotone_so_its_best_is_on_the_front(base):
+    ev = Evaluator(base)
+    ref = Reference.for_evaluator(ev)
+    out = ev.evaluate_genes(np.random.default_rng(1).random((2000, ev.n_genes)))
+    F = out.F[out.feasible]
+    a = ref.aptitud(F)
+    assert (a > 0).all()
+    # mejorar cualquier objetivo nunca baja la aptitud
+    better = F * np.array([0.9, 0.9, 0.5])
+    assert (ref.aptitud(better) >= a).all()
+    # el mejor por aptitud no lo domina nadie
+    assert nondominated_mask(F)[np.argmax(a)]

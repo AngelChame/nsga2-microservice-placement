@@ -108,6 +108,48 @@ class Reference:
         N = self.normalize(transform(np.asarray(F, dtype=float)))
         return hypervolume_3d(N, np.ones(3))
 
+    def aptitud(self, F: FloatArray, violation: FloatArray | None = None) -> FloatArray:
+        """Product fitness of the course (see :func:`aptitud`), with this scenario's scales."""
+        return aptitud(
+            F,
+            violation,
+            cost_ref=float(self.nadir[0]),
+            latency_ref=float(self.nadir[1]),
+            unav_floor=float(10.0 ** self.ideal[2]),
+        )
+
+
+def aptitud(
+    F: FloatArray,
+    violation: FloatArray | None = None,
+    *,
+    cost_ref: float,
+    latency_ref: float = LATENCY_REFERENCE_MS,
+    unav_floor: float = UNAVAILABILITY_FLOOR,
+) -> FloatArray:
+    """Product fitness required by the course: one number per plan, the larger the better.
+
+    ``Aptitud = nueves × 1/(1 + costo/costo_ref) × 1/(1 + latencia/latencia_ref)``
+
+    * ``nueves = -log10(max(indisponibilidad, unav_floor))`` is the maximized objective
+      (availability). The floor is the best unavailability the scenario allows, so it is
+      never infinite.
+    * Cost and latency are minimized, so they enter as ``1/(1 + O)``. Each one is divided
+      by its reference first, so neither scale (about 10 to 50 against 40 to 300 ms)
+      swamps the other, and ``1 + O >= 1`` never divides by zero.
+    * A plan that breaks a restriction (``violation > 0``) gets 0.
+
+    It is a report metric: NSGA-II never reads it, so selection does not change.
+    """
+    F = np.asarray(F, dtype=float).reshape(-1, 3)
+    if cost_ref <= 0 or latency_ref <= 0 or not 0 < unav_floor < 1:
+        raise ValueError("referencias de aptitud fuera de rango")
+    nueves = -np.log10(np.clip(F[:, 2], unav_floor, 1.0))
+    a = nueves / (1.0 + F[:, 0] / cost_ref) / (1.0 + F[:, 1] / latency_ref)
+    if violation is not None:
+        a = np.where(np.asarray(violation, dtype=float) > 0, 0.0, a)
+    return np.asarray(a)
+
 
 def coverage(A: FloatArray, B: FloatArray) -> float:
     """C(A, B): fraction of B weakly dominated by some point of A (Zitzler's C-metric)."""
