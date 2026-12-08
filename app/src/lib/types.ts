@@ -1,4 +1,5 @@
 // Shapes of what the Python server sends (see src/microgen/runlog.py and server.py).
+import type { AptParams } from './aptitud'
 
 export type Objectives = [number, number, number] // cost, latency_ms, unavailability
 
@@ -48,6 +49,7 @@ export interface ScenarioDoc {
     cpu_max: number
   }
   rule?: { F: Objectives; feasible: boolean; detail?: PlanDetail }
+  aptitud?: AptParams // escalas por defecto de la aptitud producto
 }
 
 export interface RunDoc {
@@ -56,6 +58,7 @@ export interface RunDoc {
   meta: {
     config: Record<string, number | string | null>
     scenario: ScenarioDoc
+    aptitud?: AptParams // escalas con que se hizo la corrida (corridas nuevas)
     evaluations: number
     generations: number
     elapsed_s: number

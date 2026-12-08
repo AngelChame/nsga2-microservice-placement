@@ -1,4 +1,5 @@
 import { api, LiveClient } from './api'
+import { aptitud, genAptitud, type AptParams, type GenAptitud } from './aptitud'
 import { emptyGrid, gridFromDetail } from './format'
 import type { Baseline, GenRecord, Objectives, PickKey, PlanDetail, PlanGrid, RunSummary, ScenarioDoc } from './types'
 
@@ -14,7 +15,8 @@ export const PICKS: [SelKey, string][] = [
   ['rule', 'Regla simple'],
 ]
 
-/** Whole interface state. The interface never recomputes the model: it asks the server. */
+/** Whole interface state. The interface never recomputes the model: it asks the server.
+ *  The only thing it re-scores is the product fitness, when the user changes its scales. */
 export class AppState {
   mode = $state<'guide' | 'explore'>('guide')
   step = $state(0)
@@ -39,6 +41,13 @@ export class AppState {
   loading = $state(true)
   live = $state(false)
   liveRunning = $state(false)
+  aptDefault = $state.raw<AptParams | null>(null) // escalas de la corrida (las del servidor)
+  apt = $state.raw<AptParams | null>(null) // escalas que se usan ahora
+  /** Product fitness of every generation with the current scales: best, mean and winner. */
+  aptGens = $derived.by<GenAptitud[]>(() => {
+    const p = this.apt
+    return p ? this.gens.map((g) => genAptitud(g, p)) : []
+  })
   private client: LiveClient | null = null
   private cache = new Map<string, PlanDetail>()
   private request = 0
@@ -63,7 +72,21 @@ export class AppState {
   get selectedIndex(): number | null {
     if (this.selKey === 'click') return this.selIdx
     if (this.selKey === 'rule' || this.selKey === 'empty') return null
+    if (this.selKey === 'aptitud' && this.apt) return this.aptGens[this.g]?.top ?? null
     return this.gen?.stats.picks?.[this.selKey] ?? null
+  }
+  /** Product fitness of the selected plan with the current scales. */
+  get selectedAptitud(): number | null {
+    const F = this.selectedF
+    if (!F || !this.apt) return this.detail?.aptitud ?? null
+    if (this.selKey === 'rule') return aptitud(F, this.scenario?.rule?.feasible ? 0 : 1, this.apt)
+    const i = this.selectedIndex
+    return i === null || !this.gen ? null : aptitud(F, this.gen.violation[i], this.apt)
+  }
+
+  setApt(p: AptParams): void {
+    this.apt = p
+    if (this.selKey === 'aptitud') void this.refreshDetail()
   }
   get grid(): PlanGrid {
     if (this.selKey === 'empty' || !this.detail) return emptyGrid(this.S, this.M)
@@ -90,6 +113,8 @@ export class AppState {
     const sc = await api.scenario(doc.meta.scenario.name).catch(() => doc.meta.scenario)
     this.runId = id
     this.scenario = { ...doc.meta.scenario, rule: sc.rule }
+    this.aptDefault = doc.meta.aptitud ?? sc.aptitud ?? null
+    this.apt = this.aptDefault
     this.gens = doc.generations
     this.totalGens = doc.meta.generations
     this.cache.clear()
@@ -122,7 +147,7 @@ export class AppState {
     const i = this.selectedIndex
     if (i === null) {
       this.detailNote =
-        this.selKey === 'aptitud' && this.gen?.stats.picks
+        this.selKey === 'aptitud' && this.gen?.stats.picks && !this.apt
           ? 'Esta corrida no trae la aptitud: vuelve a generarla con make demo.'
           : 'Aún no hay planes válidos en esta generación.'
       return
@@ -164,6 +189,8 @@ export class AppState {
       (e) => {
         if (e.type === 'started') {
           this.scenario = e.scenario
+          this.aptDefault = e.aptitud ?? null
+          this.apt = this.aptDefault
           api.scenario(e.scenario.name).then((s) => (this.scenario = { ...e.scenario, rule: s.rule }))
           this.totalGens = Number(e.config.generations)
         } else if (e.type === 'generation') {

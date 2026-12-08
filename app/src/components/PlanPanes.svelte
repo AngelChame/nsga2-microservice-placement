@@ -1,6 +1,8 @@
 <script lang="ts">
   // Plan strip, scenario chips, genome and score explanation: the small panes of the stage.
+  import { formulaText } from '../lib/aptitud'
   import { SERVICE_COLORS } from '../lib/cluster'
+  import AptControls from './AptControls.svelte'
   import { fmtAvailability, fmtNum, nines } from '../lib/format'
   import { app, PICKS } from '../lib/state.svelte'
   import type { PaneId } from '../lib/story'
@@ -31,7 +33,7 @@
       <div class="kpi"><span>Costo</span><b>{F ? fmtNum(F[0], 2) : '–'}</b><em>por hora</em></div>
       <div class="kpi"><span>Latencia</span><b>{F ? `${fmtNum(F[1], 1)} ms` : '–'}</b><em>promedio</em></div>
       <div class="kpi"><span>Disponibilidad</span><b>{F ? fmtAvailability(F[2]) : '–'}</b><em>{F ? `${fmtNum(nines(F[2]), 1)} nueves` : ''}</em></div>
-      <div class="kpi"><span>Aptitud</span><b>{app.detail?.aptitud != null ? fmtNum(app.detail.aptitud, 3) : '–'}</b><em>producto · más es mejor</em></div>
+      <div class="kpi"><span>Aptitud</span><b>{app.selectedAptitud != null ? fmtNum(app.selectedAptitud, 3) : '–'}</b><em>producto · más es mejor</em></div>
       <div class="kpi"><span>Réplicas</span><b>{replicas}</b><em>{fmtNum(totalCpu, 1)} CPU en total</em></div>
       <div class="picks">
         {#each PICKS as [key, label] (key)}
@@ -39,6 +41,7 @@
         {/each}
       </div>
     </div>
+    <AptControls />
   </section>
 {:else if pane === 'services' && app.scenario}
   <section class="pane">
@@ -89,7 +92,7 @@
         <div><span>Costo</span><b>{fmtNum(F[0], 2)}</b><p>Precio por CPU de cada servidor, más {app.scenario.params.fixed_cost} fijo por réplica.</p></div>
         <div><span>Latencia</span><b>{fmtNum(F[1], 1)} ms</b><p>Espera en la cola de cada réplica, ponderada por visitas, más {app.scenario.params.network_latency_ms} ms cuando el frontend llama a otro servidor.</p></div>
         <div><span>Disponibilidad</span><b>{fmtAvailability(F[2])}</b><p>Suma de los {2 ** M} estados de los servidores (arriba o caído) en que todos los servicios conservan una réplica viva.</p></div>
-        <div><span>Aptitud (producto)</span><b>{app.detail?.aptitud != null ? fmtNum(app.detail.aptitud, 3) : '–'}</b><p>nueves × 1/(1 + costo/costo máx.) × 1/(1 + latencia/1000 ms). Vale 0 si el plan rompe una restricción. Solo se reporta: el NSGA-II no la usa para elegir.</p></div>
+        <div><span>Aptitud (producto)</span><b>{app.selectedAptitud != null ? fmtNum(app.selectedAptitud, 3) : '–'}</b><p>{app.apt ? formulaText(app.apt) : 'nueves × 1/(1 + costo/costo máx.) × 1/(1 + latencia/1000 ms)'}. Vale 0 si el plan rompe una restricción. Solo se reporta: el NSGA-II no la usa para elegir.</p></div>
       {:else}
         <p>Elige un plan para ver sus calificaciones.</p>
       {/if}

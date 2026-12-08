@@ -35,8 +35,8 @@
         { key: 'm', values: val(2, 'mean'), color: '#c9d0d8', width: 1.5 },
         { key: 'b', values: gens.map((g) => (g.stats.best[2] == null ? null : nines(g.stats.best[2]))), color: '#2b3542', width: 2.5 }] },
       { title: 'Aptitud (producto)', note: 'mejor y promedio · más es mejor', series: [
-        { key: 'm', values: gens.map((g) => g.stats.aptitud_mean ?? null), color: '#c9d0d8', width: 1.5 },
-        { key: 'b', values: gens.map((g) => g.stats.aptitud_best ?? null), color: '#f5a524', width: 2.5 }] },
+        { key: 'm', values: gens.map((g, i) => (app.apt ? app.aptGens[i]?.mean : g.stats.aptitud_mean) ?? null), color: '#c9d0d8', width: 1.5 },
+        { key: 'b', values: gens.map((g, i) => (app.apt ? app.aptGens[i]?.best : g.stats.aptitud_best) ?? null), color: '#f5a524', width: 2.5 }] },
       { title: 'Hipervolumen 3D', note: 'naranja AG · gris aleatoria', series: [
         { key: 'r', values: app.baseline ? app.baseline.hv3d.slice(0, gens.length) : [], color: '#9aa5b1', width: 2 },
         { key: 'g', values: gens.map((g) => g.stats.hv3d ?? null), color: '#f5a524', width: 2.5 }] },

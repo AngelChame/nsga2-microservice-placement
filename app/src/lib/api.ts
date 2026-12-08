@@ -1,3 +1,4 @@
+import type { AptParams } from './aptitud'
 import type { Baseline, GenRecord, PlanDetail, RunDoc, RunSummary, ScenarioDoc } from './types'
 
 async function getJson<T>(url: string): Promise<T> {
@@ -25,7 +26,7 @@ export const api = {
 }
 
 type LiveEvent =
-  | { type: 'started'; scenario: ScenarioDoc; config: Record<string, unknown> }
+  | { type: 'started'; scenario: ScenarioDoc; config: Record<string, unknown>; aptitud?: AptParams }
   | ({ type: 'generation' } & GenRecord)
   | ({ type: 'plan' } & PlanDetail)
   | { type: 'finished' | 'stopped' }
