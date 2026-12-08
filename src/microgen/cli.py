@@ -63,11 +63,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     recorder = RunRecorder(sc, config.to_dict())
     for gen in recorder.record(NSGA2(Evaluator(sc), config).iterate()):
         if not args.quiet and (gen.index % max(1, config.generations // 10) == 0):
-            st = generation_stats(gen)
+            st = generation_stats(gen, recorder.reference)
             best = st["best"]
             print(
                 f"gen {gen.index:>4}  factibles {st['n_feasible']:>4}  frente {st['front_size']:>4}"
                 f"  mejor costo {best[0]}  latencia {best[1]} ms  indisp. {best[2]}"
+                f"  aptitud {st['aptitud_best']}"
             )
     out = Path(args.out) if args.out else Path("results/runs") / f"{sc.name}_s{config.seed}.json"
     doc = recorder.document()

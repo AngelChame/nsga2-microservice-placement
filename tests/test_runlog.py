@@ -1,9 +1,11 @@
 import json
 
 import numpy as np
+import pytest
 
 from microgen.cli import main
 from microgen.evaluator import Evaluator
+from microgen.metrics import Reference
 from microgen.nsga2 import NSGA2, NSGA2Config
 from microgen.runlog import RunRecorder, load_run, save_run
 from microgen.scenario import from_dict
@@ -26,6 +28,21 @@ def test_document_structure(base):
     g = doc["generations"][-1]
     assert len(g["F"]) == len(g["rank"]) == len(g["violation"]) == 20
     assert g["stats"]["front_size"] == int(gens[-1].front_mask.sum())
+
+
+def test_stats_carry_product_fitness(base):
+    doc, gens = record(base)
+    ref = Reference.for_evaluator(Evaluator(base))
+    for rec, gen in zip(doc["generations"], gens, strict=True):
+        st = rec["stats"]
+        if not gen.feasible.any():
+            assert st["aptitud_best"] is None
+            continue
+        a = ref.aptitud(gen.F, gen.violation)
+        assert st["aptitud_best"] == pytest.approx(a.max(), rel=1e-6)
+        assert st["aptitud_mean"] <= st["aptitud_best"]
+        i = st["picks"]["aptitud"]
+        assert a[i] == a.max() and gen.feasible[i]
 
 
 def test_save_load_round_trip(tmp_path, base):

@@ -9,7 +9,8 @@ Format ``microgen-run`` version 1::
       "generations": [
         {"gen": 0, "evaluations": 100,
          "stats": {n_feasible, front_size, best: [3], mean: [3], min_violation,
-                   archive_size, hv2d, hv3d (of the archive), picks (in the population): {...}},
+                   archive_size, hv2d, hv3d (of the archive), picks (in the population): {...},
+                   aptitud_best, aptitud_mean (product fitness of the course)},
          "F": [[cost, latency_ms, unavailability], ...],   # one row per individual
          "violation": [...], "rank": [...]}
         ...
@@ -60,8 +61,9 @@ def _rows(a: np.ndarray) -> list[list[float | None]]:
 
 def generation_stats(gen: Generation, reference: Reference | None = None) -> dict[str, Any]:
     """Summary of a generation. With a reference point it also carries the normalized
-    hypervolumes of the current front and the population indices of the picks (balanced =
-    knee point, cheapest, fastest, most available)."""
+    hypervolumes of the current front, the product fitness (best and mean of the valid plans)
+    and the population indices of the picks (balanced = knee point, cheapest, fastest, most
+    available, aptitud = highest product fitness)."""
     feas = gen.feasible
     F = gen.F[feas]
     stats: dict[str, Any] = {
@@ -77,9 +79,13 @@ def generation_stats(gen: Generation, reference: Reference | None = None) -> dic
         stats["archive_size"] = len(gen.archive_F)
         stats["hv2d"] = _round(reference.hv2d(gen.archive_F))
         stats["hv3d"] = _round(reference.hv3d(gen.archive_F))
+        A = reference.aptitud(gen.F, gen.violation)
+        stats["aptitud_best"] = _round(float(A[feas].max())) if feas.any() else None
+        stats["aptitud_mean"] = _round(float(A[feas].mean())) if feas.any() else None
         if len(idx):
             picks = {k: int(idx[v]) for k, v in extremes(front).items()}
             picks["balanced"] = int(idx[knee_point(front)])
+            picks["aptitud"] = int(np.argmax(A))
             stats["picks"] = picks
         else:
             stats["picks"] = None

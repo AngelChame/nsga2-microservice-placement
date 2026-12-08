@@ -60,6 +60,9 @@ def _plan_detail(ev: Evaluator, x: np.ndarray) -> dict[str, Any]:
     d["services"] = [s.name for s in sc.services]
     d["servers"] = [s.name for s in sc.servers]
     d["genes"] = [float(v) for v in np.asarray(x).ravel()]
+    F = np.array([[d["cost"], d["latency_ms"], d["unavailability"]]])
+    viol = np.array([d["violation"]])
+    d["aptitud"] = float(Reference.for_evaluator(ev).aptitud(F, viol)[0])
     return d
 
 
