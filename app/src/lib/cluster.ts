@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { rackRows } from './format'
 import type { PlanGrid } from './types'
 
 /** Service colours, shared by the cluster, the genome and the tables. */
@@ -235,13 +236,12 @@ export class ClusterScene {
     for (let j = 0; j < M; j++) {
       const down = this.down.includes(j)
       const rows: THREE.Color[] = []
-      let z = 0
-      const bounds = this.shown.cpu.map((row) => [z, (z += row[j])])
-      for (let r = 0; r < ROWS; r++) {
-        let col = down ? this.dead : this.off
-        if (!down) for (let i = 0; i < S; i++) if (r + 0.5 >= bounds[i][0] && r + 0.5 < bounds[i][1]) { col = this.svc[i % this.svc.length]; break }
-        rows.push(col)
+      if (!down) {
+        // about 1 row per CPU, but every replica gets at least one row of its colour
+        const count = rackRows(this.shown.cpu.map((row) => row[j]), ROWS)
+        count.forEach((n, i) => { for (let r = 0; r < n; r++) rows.push(this.svc[i % this.svc.length]) })
       }
+      while (rows.length < ROWS) rows.push(down ? this.dead : this.off)
       for (let side = 0; side < 2; side++) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) this.bays.setColorAt(k++, rows[r])
       for (let side = 0; side < 2; side++) for (let r = 0; r < ROWS; r++) this.leds.setColorAt(kl++, down ? this.red : rows[r] === this.off ? this.ledOff : rows[r])
     }

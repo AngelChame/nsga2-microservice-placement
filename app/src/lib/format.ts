@@ -60,3 +60,36 @@ export function niceTicks(lo: number, hi: number, n: number): number[] {
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6))
   return out
 }
+
+/**
+ * Rows of one rack for each service: about 1 row per CPU, but every replica that exists gets
+ * at least one row, so a small replica is never hidden. If there are more replicas than rows,
+ * the largest ones keep a row. Returns one count per service (0 = no replica on this server).
+ */
+export function rackRows(cpu: number[], rows: number, min = 0.05): number[] {
+  const present = cpu.map((c, i) => [c, i] as const).filter(([c]) => c > min)
+  const out = cpu.map(() => 0)
+  if (!present.length) return out
+  if (present.length >= rows) {
+    for (const [, i] of [...present].sort((a, b) => b[0] - a[0]).slice(0, rows)) out[i] = 1
+    return out
+  }
+  const total = present.reduce((s, [c]) => s + c, 0)
+  const target = Math.min(rows, Math.max(present.length, Math.round(total)))
+  const quota = present.map(([c, i]) => ({ i, q: (c / total) * target }))
+  for (const { i, q } of quota) out[i] = Math.max(1, Math.floor(q))
+  let used = quota.reduce((s, { i }) => s + out[i], 0)
+  // too many rows (the minimum of 1 pushed us over): take from the biggest blocks first
+  while (used > target) {
+    const k = quota.filter(({ i }) => out[i] > 1).sort((a, b) => out[b.i] - out[a.i] || (a.q % 1) - (b.q % 1))[0]
+    out[k.i]--
+    used--
+  }
+  // rows left: give them to the largest remainders
+  for (const { i } of [...quota].sort((a, b) => (b.q - out[b.i]) - (a.q - out[a.i]))) {
+    if (used >= target) break
+    out[i]++
+    used++
+  }
+  return out
+}
