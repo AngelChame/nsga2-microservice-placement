@@ -37,6 +37,46 @@ Un plan es factible si su violación total es 0. La violación suma:
 
 El NSGA-II usa dominancia con restricciones (regla de Deb): un plan factible siempre gana a uno infactible y, entre infactibles, gana el de menor violación.
 
+### Restricciones escritas como conjuntos
+
+Conjuntos por extensión (escenario base):
+
+- Servicios: `I = {Frontend, Login, Catálogo, Carrito, Pagos, Notificaciones}`, `|I| = S = 6`.
+- Servidores: `J = {S1, S2, S3, S4}`, `|J| = M = 4`.
+- Estados de un servidor: `{arriba, caído}`; estados del clúster: `{arriba, caído}^M` (2^4 = 16).
+
+Conjuntos por comprensión:
+
+- Genes: `x ∈ X = [0, 1]^{3·S·M}` (72 reales en el base).
+- Presencia: `e_ij ∈ {0, 1}`, con `e_ij = 1 ⟺ x_ij ≥ 0.5`.
+- CPU de una réplica: `c_ij ∈ C = {c ∈ ℝ : cpu_min ≤ c ≤ cpu_max} = [0.5, 4]`.
+- Planes factibles:
+  `P = { x ∈ X : ∀i ∈ I ∃j ∈ J, e_ij = 1;  ∀j ∈ J, Σ_i e_ij·c_ij ≤ cap_j;  ∀(i, j) con e_ij = 1, λ_ij < ucap·μ_ij }`.
+
+`violación(x) = 0 ⟺ x ∈ P`.
+
+## Aptitud en forma de producto (la que pide el curso)
+
+El curso pide una sola aptitud en forma de producto, donde cada objetivo que se minimiza entra como `1/(1 + O)`. MicroGen la calcula como **métrica adicional**: el NSGA-II sigue seleccionando por dominancia, distancia de crowding y la regla de Deb, y nunca lee este número.
+
+```
+Aptitud(x) = nueves(x) × 1/(1 + costo(x)/costo_ref) × 1/(1 + latencia(x)/latencia_ref)     si x ∈ P
+Aptitud(x) = 0                                                                         si x ∉ P
+nueves(x)  = −log10( max(indisponibilidad(x), indisp_min) )
+```
+
+| Término | Valor en el base | Por qué |
+|---|---|---|
+| `costo_ref` | 54.4 | costo máximo posible del escenario (`Reference.nadir[0]`): pone el costo en [0, 1] |
+| `latencia_ref` | 1000 ms | el mismo punto de referencia del hipervolumen |
+| `indisp_min` | 1.5·10⁻⁸ (7.82 nueves) | la mejor indisponibilidad posible (una réplica en cada servidor): el logaritmo nunca es infinito |
+
+- **Maximizar disponibilidad = minimizar indisponibilidad.** Los nueves (`−log10` de la indisponibilidad) crecen cuando la disponibilidad crece, por eso la disponibilidad entra multiplicando y no como `1/(1 + O)`.
+- **Sin división entre cero:** `1 + O ≥ 1` porque costo y latencia nunca son negativos.
+- **Rangos (corrida base, 296 planes del archivo):** costo 7.1–44.9, latencia 37–308 ms, nueves 1.06–7.82; la aptitud queda entre 0.78 y 4.29.
+- **Es monótona:** mejorar cualquier objetivo nunca baja la aptitud, así que el plan con la aptitud más alta siempre está en el frente de Pareto.
+- Código: `aptitud()` y `Reference.aptitud()` en `src/microgen/metrics.py`.
+
 ## Supuestos y limitaciones
 
 1. Los servidores fallan de forma independiente.
