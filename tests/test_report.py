@@ -21,4 +21,11 @@ def test_report_without_experiments(tmp_path):
         "Regla simple",
     ):
         assert word in text
-    assert "make experiments" in text  # says how to add the multi-seed tables
+    assert "make experiments" in text
+    # aptitud producto: curva, mejor individuo por generación y columna en la tabla
+    for word in ("Aptitud = nueves", "Mejor individuo por generación", "Mejor aptitud",
+                 "| Aptitud |"):  # fmt: skip
+        assert word in text
+    rows = (tmp_path / "rep" / "mejor_por_generacion.csv").read_text(encoding="utf-8").splitlines()
+    assert len(rows) == 1 + 16  # encabezado + generaciones 0..15
+    assert rows[0].startswith("Generación,Aptitud mejor")  # says how to add the multi-seed tables
