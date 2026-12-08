@@ -10,13 +10,42 @@ Corrida de referencia: escenario `base_6x4` (6 servicios × 4 servidores, 72 gen
 | --- | ---: |
 | Evaluaciones | 30,100 |
 | Generaciones | 300 |
-| Tiempo del NSGA-II | 2.15 s |
-| Tiempo de la búsqueda aleatoria (mismas evaluaciones) | 0.96 s |
+| Tiempo del NSGA-II | 3.08 s |
+| Tiempo de la búsqueda aleatoria (mismas evaluaciones) | 1.48 s |
 | Planes en el frente final | 296 |
 
 ## Evolución de la aptitud
 
 ![Evolución](evolucion.png)
+
+La cuarta gráfica es la aptitud en forma de producto que pide el curso:
+
+`Aptitud = nueves × 1/(1 + costo/costo_ref) × 1/(1 + latencia/latencia_ref)`, con costo_ref = 54.4 (costo máximo posible del escenario), latencia_ref = 1000 ms y un piso de 7.82 nueves (la mejor disponibilidad posible). Un plan que rompe una restricción vale 0. Es una métrica de reporte: el NSGA-II no la usa para seleccionar.
+
+### Mejor individuo por generación
+
+El de mayor aptitud en cada generación (muestra; todas las generaciones están en `mejor_por_generacion.csv`).
+
+| Generación | Aptitud mejor | Mejor histórico | Aptitud promedio | Costo | Latencia (ms) | Nueves | Réplicas | Válidos |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 3.9438 | 3.9438 | 1.3426 | 45.03 | 85.4 | 7.82 | 24 | 45 |
+| 18 | 4.1293 | 4.1293 | 2.2072 | 40.45 | 86.7 | 7.82 | 24 | 100 |
+| 36 | 4.1226 | 4.1518 | 2.2917 | 40.25 | 90.8 | 7.82 | 24 | 100 |
+| 54 | 4.2518 | 4.2518 | 2.4866 | 36.89 | 96.5 | 7.82 | 24 | 100 |
+| 72 | 4.1749 | 4.2589 | 2.3578 | 39.38 | 87.1 | 7.82 | 24 | 100 |
+| 90 | 4.1766 | 4.2589 | 2.3808 | 39.43 | 86.0 | 7.82 | 24 | 100 |
+| 108 | 4.1000 | 4.2589 | 2.3524 | 42.05 | 76.3 | 7.82 | 24 | 100 |
+| 126 | 4.1001 | 4.2589 | 2.4508 | 42.05 | 76.2 | 7.82 | 24 | 100 |
+| 144 | 4.1522 | 4.2589 | 2.4109 | 39.78 | 88.3 | 7.82 | 24 | 100 |
+| 162 | 4.1522 | 4.2589 | 2.4967 | 39.78 | 88.3 | 7.82 | 24 | 100 |
+| 180 | 4.1599 | 4.2589 | 2.3922 | 40.30 | 80.5 | 7.82 | 24 | 100 |
+| 198 | 4.1599 | 4.2589 | 2.4269 | 40.30 | 80.5 | 7.82 | 24 | 100 |
+| 216 | 4.1637 | 4.2589 | 2.2826 | 40.24 | 80.1 | 7.82 | 24 | 100 |
+| 234 | 4.1637 | 4.2589 | 2.3433 | 40.24 | 80.1 | 7.82 | 24 | 100 |
+| 252 | 4.1419 | 4.2589 | 2.2880 | 41.36 | 73.0 | 7.82 | 24 | 100 |
+| 270 | 4.1702 | 4.2589 | 2.4735 | 40.70 | 73.2 | 7.82 | 24 | 100 |
+| 288 | 4.2350 | 4.2589 | 2.5367 | 38.39 | 83.1 | 7.82 | 24 | 100 |
+| 300 | 4.2350 | 4.2589 | 2.3581 | 38.39 | 83.1 | 7.82 | 24 | 100 |
 
 ## Frentes de Pareto
 
@@ -26,15 +55,16 @@ Los puntos son todos los planes no dominados en los tres objetivos; la línea un
 
 ## Planes destacados
 
-Más barato, más rápido y más disponible son los extremos del frente; Equilibrado es el knee point (D19).
+Más barato, más rápido y más disponible son los extremos del frente; Equilibrado es el knee point (D19); Mejor aptitud es el plan del frente con la aptitud producto más alta.
 
-| Plan | Costo | Latencia (ms) | Disponibilidad | Réplicas |
-| --- | ---: | ---: | ---: | ---: |
-| Más barato | 7.10 | 251.7 | 92.1500 % | 6 |
-| Más rápido | 14.19 | 37.0 | 99.0000 % | 6 |
-| Más disponible | 35.60 | 102.5 | 100.0000 % | 24 |
-| Equilibrado | 20.24 | 94.6 | 99.9990 % | 12 |
-| Regla simple | 16.07 | 148.4 | 99.9990 % | 12 |
+| Plan | Costo | Latencia (ms) | Disponibilidad | Réplicas | Aptitud |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Más barato | 7.10 | 251.7 | 92.1500 % | 6 | 0.7810 |
+| Más rápido | 14.19 | 37.0 | 99.0000 % | 6 | 1.5296 |
+| Más disponible | 35.60 | 102.5 | 100.0000 % | 24 | 4.2898 |
+| Equilibrado | 20.24 | 94.6 | 99.9990 % | 12 | 3.3290 |
+| Mejor aptitud | 35.60 | 102.5 | 100.0000 % | 24 | 4.2898 |
+| Regla simple | 16.07 | 148.4 | 99.9990 % | 12 | 3.3607 |
 
 ![Mapas de calor de CPU](mapas_cpu.png)
 
@@ -83,6 +113,17 @@ Más barato, más rápido y más disponible son los extremos del frente; Equilib
 | Carrito | · | · | 0.62 CPU · 49 % | 0.99 CPU · 51 % |
 | Pagos | · | · | 0.86 CPU · 75 % | 0.61 CPU · 25 % |
 | Notificaciones | · | · | 0.73 CPU · 33 % | 0.56 CPU · 67 % |
+
+**Mejor aptitud**
+
+| Servicio | S1 | S2 | S3 | S4 |
+| --- | ---: | ---: | ---: | ---: |
+| Frontend | 0.58 CPU · 22 % | 1.01 CPU · 9 % | 1.33 CPU · 44 % | 0.58 CPU · 25 % |
+| Login | 0.61 CPU · 1 % | 0.53 CPU · 33 % | 1.06 CPU · 22 % | 0.54 CPU · 44 % |
+| Catálogo | 0.55 CPU · 8 % | 0.95 CPU · 22 % | 0.61 CPU · 33 % | 0.68 CPU · 37 % |
+| Carrito | 0.67 CPU · 21 % | 0.92 CPU · 15 % | 0.74 CPU · 7 % | 0.66 CPU · 58 % |
+| Pagos | 0.86 CPU · 25 % | 0.67 CPU · 55 % | 0.70 CPU · 15 % | 0.64 CPU · 6 % |
+| Notificaciones | 0.69 CPU · 38 % | 1.05 CPU · 44 % | 0.73 CPU · 14 % | 0.64 CPU · 5 % |
 
 ## Comparación con las líneas base (misma corrida)
 
