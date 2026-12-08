@@ -4,6 +4,7 @@ from pymoo.indicators.hv import HV
 
 from microgen.evaluator import Evaluator
 from microgen.metrics import (
+    AptitudConfig,
     Reference,
     aptitud,
     coverage,
@@ -99,6 +100,44 @@ def test_aptitud_floor_infeasible_and_bad_refs():
     assert a[2] == 0.0  # rompe una restricción
     with pytest.raises(ValueError):
         aptitud(F, cost_ref=0.0)
+
+
+def test_aptitud_percentage_mode_by_hand():
+    # 99 % disponible, costo = costo_ref, latencia 0 -> 99 × 1/2 × 1
+    F = np.array([[10.0, 0.0, 0.01], [10.0, 0.0, 0.0]])
+    a = aptitud(F, np.array([0.0, 1.0]), cost_ref=10.0, availability="porcentaje")
+    assert a[0] == pytest.approx(49.5)
+    assert a[1] == 0.0  # inválido sigue valiendo 0
+    with pytest.raises(ValueError):
+        aptitud(F, cost_ref=10.0, availability="fracción")
+
+
+def test_aptitud_config_defaults_and_validation(base):
+    ev = Evaluator(base)
+    p = Reference.for_evaluator(ev).aptitud_params()
+    assert p["cost_ref"] == pytest.approx(54.4)  # el plan más caro de base_6x4
+    assert p["latency_ref"] == 1000.0 and p["availability"] == "nueves"
+    assert -np.log10(p["unav_floor"]) == pytest.approx(7.82, abs=0.01)
+    custom = Reference.for_evaluator(ev, AptitudConfig(7.5, 100.0, "porcentaje"))
+    assert custom.aptitud_params()["cost_ref"] == 7.5
+    # las escalas solo cambian la aptitud, no el punto de referencia del hipervolumen
+    np.testing.assert_array_equal(custom.nadir, Reference.for_evaluator(ev).nadir)
+    for bad in ({"cost_ref": 0.0}, {"latency_ref": -1.0}, {"availability": "x"}):
+        with pytest.raises(ValueError):
+            AptitudConfig(**bad)
+
+
+def test_aptitud_scales_change_the_winner(base):
+    # con nueves gana un plan muy disponible; en porcentaje, 99 % y 99.999 % pesan casi igual
+    # y gana uno más barato y rápido
+    ev = Evaluator(base)
+    out = ev.evaluate_genes(np.random.default_rng(2).random((3000, ev.n_genes)))
+    F = nondominated(out.F[out.feasible])
+    nines = F[np.argmax(Reference.for_evaluator(ev).aptitud(F))]
+    pct_ref = Reference.for_evaluator(ev, AptitudConfig(availability="porcentaje"))
+    pct = F[np.argmax(pct_ref.aptitud(F))]
+    assert pct[2] > nines[2]  # menos disponible…
+    assert pct[0] + pct[1] / 10 < nines[0] + nines[1] / 10  # …pero más barato o más rápido
 
 
 def test_aptitud_is_monotone_so_its_best_is_on_the_front(base):
