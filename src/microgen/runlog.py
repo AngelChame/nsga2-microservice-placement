@@ -80,8 +80,8 @@ def generation_stats(gen: Generation, reference: Reference | None = None) -> dic
         stats["hv2d"] = _round(reference.hv2d(gen.archive_F))
         stats["hv3d"] = _round(reference.hv3d(gen.archive_F))
         A = reference.aptitud(gen.F, gen.violation)
-        stats["aptitud_best"] = _round(float(A[feas].max())) if feas.any() else None
-        stats["aptitud_mean"] = _round(float(A[feas].mean())) if feas.any() else None
+        stats["aptitud_best"] = _round(float(np.max(A[feas]))) if feas.any() else None
+        stats["aptitud_mean"] = _round(float(np.mean(A[feas]))) if feas.any() else None
         if len(idx):
             picks = {k: int(idx[v]) for k, v in extremes(front).items()}
             picks["balanced"] = int(idx[knee_point(front)])
