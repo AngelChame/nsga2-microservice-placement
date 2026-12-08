@@ -31,6 +31,7 @@
       <div class="kpi"><span>Costo</span><b>{F ? fmtNum(F[0], 2) : '–'}</b><em>por hora</em></div>
       <div class="kpi"><span>Latencia</span><b>{F ? `${fmtNum(F[1], 1)} ms` : '–'}</b><em>promedio</em></div>
       <div class="kpi"><span>Disponibilidad</span><b>{F ? fmtAvailability(F[2]) : '–'}</b><em>{F ? `${fmtNum(nines(F[2]), 1)} nueves` : ''}</em></div>
+      <div class="kpi"><span>Aptitud</span><b>{app.detail?.aptitud != null ? fmtNum(app.detail.aptitud, 3) : '–'}</b><em>producto · más es mejor</em></div>
       <div class="kpi"><span>Réplicas</span><b>{replicas}</b><em>{fmtNum(totalCpu, 1)} CPU en total</em></div>
       <div class="picks">
         {#each PICKS as [key, label] (key)}
@@ -88,6 +89,7 @@
         <div><span>Costo</span><b>{fmtNum(F[0], 2)}</b><p>Precio por CPU de cada servidor, más {app.scenario.params.fixed_cost} fijo por réplica.</p></div>
         <div><span>Latencia</span><b>{fmtNum(F[1], 1)} ms</b><p>Espera en la cola de cada réplica, ponderada por visitas, más {app.scenario.params.network_latency_ms} ms cuando el frontend llama a otro servidor.</p></div>
         <div><span>Disponibilidad</span><b>{fmtAvailability(F[2])}</b><p>Suma de los {2 ** M} estados de los servidores (arriba o caído) en que todos los servicios conservan una réplica viva.</p></div>
+        <div><span>Aptitud (producto)</span><b>{app.detail?.aptitud != null ? fmtNum(app.detail.aptitud, 3) : '–'}</b><p>nueves × 1/(1 + costo/costo máx.) × 1/(1 + latencia/1000 ms). Vale 0 si el plan rompe una restricción. Solo se reporta: el NSGA-II no la usa para elegir.</p></div>
       {:else}
         <p>Elige un plan para ver sus calificaciones.</p>
       {/if}
@@ -96,7 +98,7 @@
 {/if}
 
 <style>
-  .strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 12px; padding: 12px 14px; align-items: center; }
+  .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 12px; padding: 12px 14px; align-items: center; }
   @media (max-width: 820px) { .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .picks { grid-column: 1 / -1; } }
   .src { grid-column: 1 / -1; margin: -4px 0 0; font-size: 13px; color: var(--mute); }
   .kpi span { display: block; font-size: 13px; color: var(--mute); }
@@ -113,7 +115,7 @@
   .lab { font-weight: 600; color: var(--mute); }
   .c { height: 26px; border-radius: 3px; display: grid; place-items: center; font-size: 11px; font-variant-numeric: tabular-nums; color: #fff; overflow: hidden; }
   .h { font-size: 11px; color: var(--mute); }
-  .explain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 14px 14px; }
+  .explain { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 4px 14px 14px; }
   @media (max-width: 760px) { .explain { grid-template-columns: minmax(0, 1fr); } }
   .explain div { border-top: 2px solid var(--slate); padding-top: 8px; }
   .explain b { font-size: 20px; font-variant-numeric: tabular-nums; }

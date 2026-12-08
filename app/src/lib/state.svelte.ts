@@ -10,6 +10,7 @@ export const PICKS: [SelKey, string][] = [
   ['cheapest', 'Más barato'],
   ['fastest', 'Más rápido'],
   ['most_available', 'Más disponible'],
+  ['aptitud', 'Mejor aptitud'],
   ['rule', 'Regla simple'],
 ]
 
@@ -120,7 +121,10 @@ export class AppState {
     }
     const i = this.selectedIndex
     if (i === null) {
-      this.detailNote = 'Aún no hay planes válidos en esta generación.'
+      this.detailNote =
+        this.selKey === 'aptitud' && this.gen?.stats.picks
+          ? 'Esta corrida no trae la aptitud: vuelve a generarla con make demo.'
+          : 'Aún no hay planes válidos en esta generación.'
       return
     }
     const key = `${this.g}:${i}`

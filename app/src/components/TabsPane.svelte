@@ -34,12 +34,15 @@
       { title: 'Disponibilidad, en nueves', note: 'mejor y promedio · más es mejor', series: [
         { key: 'm', values: val(2, 'mean'), color: '#c9d0d8', width: 1.5 },
         { key: 'b', values: gens.map((g) => (g.stats.best[2] == null ? null : nines(g.stats.best[2]))), color: '#2b3542', width: 2.5 }] },
+      { title: 'Aptitud (producto)', note: 'mejor y promedio · más es mejor', series: [
+        { key: 'm', values: gens.map((g) => g.stats.aptitud_mean ?? null), color: '#c9d0d8', width: 1.5 },
+        { key: 'b', values: gens.map((g) => g.stats.aptitud_best ?? null), color: '#f5a524', width: 2.5 }] },
       { title: 'Hipervolumen 3D', note: 'naranja AG · gris aleatoria', series: [
         { key: 'r', values: app.baseline ? app.baseline.hv3d.slice(0, gens.length) : [], color: '#9aa5b1', width: 2 },
         { key: 'g', values: gens.map((g) => g.stats.hv3d ?? null), color: '#f5a524', width: 2.5 }] },
     ] as { title: string; note: string; series: Series[] }[]
   })
-  let widths = $state<number[]>([300, 300, 300, 300])
+  let widths = $state<number[]>([300, 300, 300, 300, 300])
   const H = 130
   function path(s: Series, W: number, lo: number, hi: number): string {
     const n = Math.max(1, app.totalGens)
@@ -199,7 +202,7 @@
   .tabs button { border: 0; background: transparent; min-height: 42px; padding: 0 12px; font-weight: 600; color: var(--mute); border-bottom: 3px solid transparent; white-space: nowrap; }
   .tabs button.on { color: var(--ink); border-bottom-color: var(--acc); }
   .tab { padding: 12px 14px 14px; }
-  .mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .mini { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
   @media (max-width: 900px) { .mini { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 480px) { .mini { grid-template-columns: minmax(0, 1fr); } }
   .mc b { font-size: 13.5px; display: block; }

@@ -7,6 +7,7 @@ export interface Picks {
   fastest: number
   most_available: number
   balanced: number
+  aptitud?: number // plan con la aptitud producto más alta (corridas nuevas)
 }
 export type PickKey = keyof Picks
 
@@ -20,6 +21,8 @@ export interface GenStats {
   hv2d?: number
   hv3d?: number
   picks?: Picks | null
+  aptitud_best?: number | null // aptitud producto: mejor y promedio de los planes válidos
+  aptitud_mean?: number | null
 }
 
 export interface GenRecord {
@@ -84,6 +87,7 @@ export interface PlanDetail {
   latency_ms: number
   unavailability: number
   feasible: boolean
+  aptitud?: number // aptitud producto (0 si rompe una restricción)
   replicas: Replica[]
   servers: { server: number; cpu_used: number; capacity: number }[]
   genes: number[]
